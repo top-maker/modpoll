@@ -1,10 +1,45 @@
 # modpoll, modsim and modpoll-wot
 
-- Review the working tree and current branch before editing. Keep unrelated changes out of a commit.
-- Commit messages follow Conventional Commits; pull request titles use the types checked by the `validate` workflow.
+<!-- topmaker-rules:begin -->
+## TopMaker rules（TopMaker 通用规则）
+
+These rules bind people and coding agents alike. Repo rules below take precedence over this part, and this file takes precedence over `CODING_STANDARDS.md`. When the task or its tooling prescribes a different integration flow (for example an integration branch), follow that flow.
+
+### Branches and commits（分支与提交）
+
+- The base branch is the one named first in Repo rules. Create feature branches from the base branch and merge them back into it.
+- Never commit to or push `main` directly. The base branch reaches `main` only through a pull request merged with "Rebase and merge". If `main` has commits the base branch lacks, rebase the base branch onto the latest `main` first. Tidy up commits locally before opening the pull request.
+- Before a change goes to `main`, review the whole diff against `main` using `CODING_STANDARDS.md` and what the originating issue or spec asked for, and resolve the findings before opening the pull request.
+- Commit each complete feature with a Conventional Commits message. Do not push unless the task authorizes it.
+- Once a change passes its checks, fast-forward it into the base branch locally (when that is not possible, merge the latest base branch in and rerun the checks), then delete the feature branch or worktree, unless a review or pull request was asked for.
+- Before opening a pull request: no secrets, no unrelated dirty files, and tests and build pass.
+
+### Checkouts（检出）
+
+- A checkout has one writer at a time, and a person counts as one. A checkout that is not on the base branch or has uncommitted changes is in use: work in a separate worktree instead, and do not switch its branch or stash its changes.
+- When the main checkout is on the base branch, is clean and you are its only writer, work there on a feature branch and switch back to the base branch afterwards. Also use a worktree when parallel work in the repository is requested, or when the task will occupy the checkout for a long time (long tests, waiting for a person).
+- Each worktree prepares its own ignored local material (dependencies, environment files, local state). Never link mutable directories or files such as `node_modules`, `.venv`, `.env`, `.env.bak`, `.env.hash`, local state or trust records from another checkout; share only content-addressed package caches. Checks that depend on such material run in the checkout under test, not in another one.
+- While more than one checkout is in use, do not use `git stash` (the stash is shared by all checkouts); park work in a WIP commit.
+
+### Discipline（纪律）
+
+- Aim at the spec and its acceptance criteria, and follow the repository's existing patterns; overall design quality is enforced at review time with `CODING_STANDARDS.md`, not at every step.
+- Make only the requested change. Check the working tree before editing; do not refactor, reformat or clean up unrelated code, and keep unrelated changes out of commits.
+- Read the nearby code, documents and scripts before editing. Code and native configuration are the source of truth for behaviour and environment parameters, and runbooks for operating procedures; a plan only states intent. When these conflict, stop and report instead of improvising commands. Confirm the target environment and its configuration before running anything.
+- Never commit secrets, tokens, `.env` files or temporary debug files. If a credential is exposed, rotate it and report it at once.
+- Diagnose from an observable failure, and deliver the root cause, the change and the verification you actually ran. Do not present documentation, inference or checks you did not run as verification. Keep one-off reports, logs and screenshots in a temporary location and delete them when the task ends.
+- When these rules conflict with each other or with the task, stop and report; do not reconcile them yourself.
+<!-- topmaker-rules:end -->
+
+---
+
+## Repo rules（本仓规则）
+
+- Base branch: `v2`.
+- Pull request titles use the types checked by the `validate` workflow.
 - Run `mise run gitleaks` (a full-history secret scan, also run in CI) before opening a pull request. Allowlist a gitleaks false positive in `.gitleaks.toml` by its fingerprint only.
 - Package tests and the documentation build are described in `README.md`; each package keeps its own `Makefile`.
 
-## Git workflow exception
+### Git workflow exception
 
-This repository's base branch is `v2`, not `develop`. `main` is the 1.6.x maintenance line, and the CI and release workflows (and `release.py`) hardcode `v2`. Create feature branches from `v2` and merge them back into `v2`; wherever the shared rules say `develop`, read `v2`. Never modify or push `main` directly. This exception ends when `v2` is merged into `main`; the workspace registration of the `v2` base branch is removed at the same time.
+This repository's base branch is `v2`, not `develop`. `main` is the 1.6.x maintenance line, and the CI and release workflows (and `release.py`) hardcode `v2`. Create feature branches from `v2` and merge them back into `v2`; wherever the TopMaker rules say the base branch, read `v2`. Never modify or push `main` directly. This exception ends when `v2` is merged into `main`.
