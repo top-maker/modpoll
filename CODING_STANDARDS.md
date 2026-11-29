@@ -11,14 +11,14 @@ Review standards for code: judge whether code is well written, and improve archi
 - **Scope of view**: review looks at the effect of the whole change on the overall design. When changes that are each reasonable on their own accumulate into special cases, duplication or blurred boundaries, point out the global problem and the direction for converging, instead of nitpicking line by line.
 - **Precedence**: the repository's `AGENTS.md`, including its registered exceptions > this file > the built-in code smell baseline of the review tool. Within the same file, Repo rules take precedence over TopMaker rules. What a higher level explicitly accepts is not reported by a lower level.
 - **Tags**: `[硬]` (hard rule) a breach is reported as a violation; `[判断]` (judgement call) give a reasoned recommendation for the fixer to weigh. Checks the repository already enforces (linters, type checks and the like) are not reported again.
-- **Applicability**: apply each section according to the shape of the project. For example, the Ansible clauses require the project to have inventories, playbooks or roles; a shared collection has no inventory and only needs to keep role defaults generic and declare variables through the input contract. File names enforced by tools and vendored upstream files are exempt from the file extension clause. Project-specific names, paths, scripts, URLs, versions and product details belong in the project's own `AGENTS.md`, not in these TopMaker rules.
+- **Applicability**: apply each section according to the shape of the project. For example, the Ansible clauses require the project to have inventories, playbooks or roles; a shared collection has no inventory and only needs to keep role defaults generic and declare variables through the input contract. File names enforced by tools and vendored upstream files are exempt from the file extension clause. Project-specific names, paths, scripts, URLs, versions and product details belong in the project's own Repo rules, not in these TopMaker rules.
 
 ### Architecture & boundaries（架构与边界）
 
 - `[判断]` Reach the goal with elegant, simple, easy-to-understand logic; check every change against the overall design, and re-examine the global logic when boundaries or design change.
 - `[判断]` Every fact has a single source: configuration, contracts, constants and rules each have one authoritative place, and everywhere else references it.
 - `[判断]` Follow the repository's existing patterns and the official documentation of the libraries and frameworks in use; when there are several options, research community best practice and optimize for the current product, rather than piling up code or optimizing for hypothetical reuse.
-- `[判断]` Before the product's 1.0 release, unless the user or the project rules say otherwise, new code need not stay compatible with old implementations or unreleased interfaces; with respect to compatibility layers, migration switches and deletion of old paths, prefer a simple, sound architecture.
+- `[判断]` Before the product's 1.0 release, unless the user or the project rules say otherwise, new code need not stay compatible with old implementations or unreleased interfaces; delete compatibility layers, migration switches and old paths, and prefer a simple, sound architecture.
 
 ### Simplicity & abstraction（简单与抽象）
 
