@@ -1,42 +1,66 @@
 [tools]
 gitleaks = "8.30.1"
 python = "3.12.13"
+uv = "0.11.19"
 
 [tasks.gitleaks]
 description = "Scan the full Git history (all refs) for secrets (matches are redacted in the output)"
 run = "gitleaks git --redact --no-banner --config .gitleaks.toml --log-opts=--all ."
 
 [tasks.deps]
-description = "In a linked worktree, write .env.worktree so its local Compose stacks do not clash with another checkout's"
-run = "python scripts/worktree_env.py"
+description = "Sync the locked uv workspace dependencies and, in a linked worktree, write .env.worktree so its local Compose stacks do not clash with another checkout's"
+run = """
+#!/usr/bin/env bash
+set -euo pipefail
+uv sync --locked --all-packages --all-extras --group dev
+python scripts/worktree_env.py
+"""
 
 [tasks.dev]
 description = "Run the modpoll Compose stack in the foreground (packages/modpoll/docker-compose.yml)"
-run = """
+run = '''
 #!/usr/bin/env bash
 set -euo pipefail
-if [ -f .env.worktree ]; then set -a; . ./.env.worktree; set +a; fi
+if [ -f .env.worktree ]; then
+  while IFS='=' read -r k v || [ -n "$k" ]; do
+    k=${k%$'\r'}; v=${v%$'\r'}
+    [[ -z "$k" || "$k" == \#* ]] && continue
+    if [ -z "${!k+x}" ]; then export "$k=$v"; fi
+  done < .env.worktree
+fi
 exec docker compose -f packages/modpoll/docker-compose.yml up --build
-"""
+'''
 
 [tasks."dev:modsim"]
 description = "Run the modsim lab Compose stack in the foreground (packages/modsim/examples/docker-compose.yaml)"
-run = """
+run = '''
 #!/usr/bin/env bash
 set -euo pipefail
-if [ -f .env.worktree ]; then set -a; . ./.env.worktree; set +a; fi
+if [ -f .env.worktree ]; then
+  while IFS='=' read -r k v || [ -n "$k" ]; do
+    k=${k%$'\r'}; v=${v%$'\r'}
+    [[ -z "$k" || "$k" == \#* ]] && continue
+    if [ -z "${!k+x}" ]; then export "$k=$v"; fi
+  done < .env.worktree
+fi
 exec docker compose -f packages/modsim/examples/docker-compose.yaml up --build
-"""
+'''
 
 [tasks.clean]
 description = "Remove both local Compose stacks with their containers and volumes"
-run = """
+run = '''
 #!/usr/bin/env bash
 set -euo pipefail
-if [ -f .env.worktree ]; then set -a; . ./.env.worktree; set +a; fi
+if [ -f .env.worktree ]; then
+  while IFS='=' read -r k v || [ -n "$k" ]; do
+    k=${k%$'\r'}; v=${v%$'\r'}
+    [[ -z "$k" || "$k" == \#* ]] && continue
+    if [ -z "${!k+x}" ]; then export "$k=$v"; fi
+  done < .env.worktree
+fi
 docker compose -f packages/modpoll/docker-compose.yml down -v
 docker compose -f packages/modsim/examples/docker-compose.yaml down -v
-"""
+'''
 
 [tasks.test]
 description = "Test the repository tasks and scripts against throwaway fixtures (no network)"

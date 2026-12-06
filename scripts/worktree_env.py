@@ -18,10 +18,16 @@ PROJECTS = {"MODPOLL_PROJECT": "modpoll", "MODSIM_LAB_PROJECT": "modsim-lab"}
 PORTS = {"MODPOLL_MODSIM_PORT": 5020, "MODPOLL_MQTT_PORT": 18883, "MODSIM_LAB_PORT": 5020}
 
 
+def _run(cmd, *, input=None):
+    """Run a command and return its stdout, exiting with stderr context on failure."""
+    result = subprocess.run(cmd, input=input, capture_output=True, text=True)
+    if result.returncode != 0:
+        raise SystemExit(f"worktree_env: {' '.join(cmd)} failed (exit {result.returncode}): {result.stderr.strip()}")
+    return result.stdout
+
+
 def rev_parse(*args):
-    result = subprocess.run(["git", "rev-parse", "--path-format=absolute", *args],
-                            capture_output=True, text=True, check=True)
-    return result.stdout.strip()
+    return _run(["git", "rev-parse", "--path-format=absolute", *args]).strip()
 
 
 def is_linked_worktree():
@@ -29,8 +35,7 @@ def is_linked_worktree():
 
 
 def stable_hash(name):
-    result = subprocess.run(["cksum"], input=name.encode(), capture_output=True, check=True)
-    return int(result.stdout.split()[0])
+    return int(_run(["cksum"], input=name).split()[0])
 
 
 def port_step(name):

@@ -98,6 +98,23 @@ class WorktreeEnvTest(unittest.TestCase):
 
         self.assertIn(worktree_env.ENV_FILE, ignored)
 
+    def test_non_git_directory_exits_nonzero_with_git_error(self):
+        non_git = self.root / "non-git"
+        non_git.mkdir()
+        env = {**self.env, "LC_ALL": "C", "GIT_CEILING_DIRECTORIES": str(self.root)}
+
+        result = subprocess.run(
+            [sys.executable, str(SCRIPT)],
+            cwd=non_git,
+            env=env,
+            capture_output=True,
+            text=True,
+        )
+
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("worktree_env:", result.stderr)
+        self.assertIn("not a git repository", result.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()
