@@ -1,4 +1,4 @@
-name: modsim-lab
+name: ${MODSIM_LAB_PROJECT:-modsim-lab}
 services:
   modsim:
     build:
@@ -7,7 +7,7 @@ services:
     restart: unless-stopped
     command: ["python", "-m", "modsim", "up", "-f", "/app/deployment.yaml"]
     ports:
-      - "127.0.0.1:5020:5020"
+      - "127.0.0.1:${MODSIM_LAB_PORT:-5020}:5020"
     volumes:
       - ./deployment.yaml:/app/deployment.yaml:ro
       - ./td:/app/output

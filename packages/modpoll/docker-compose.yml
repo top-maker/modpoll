@@ -1,3 +1,4 @@
+name: ${MODPOLL_PROJECT:-modpoll}
 services:
   modpoll:
     build:
@@ -18,11 +19,11 @@ services:
   modsim:
     image: topmaker/modsim:latest
     ports:
-      - "127.0.0.1:5020:5020"
+      - "127.0.0.1:${MODPOLL_MODSIM_PORT:-5020}:5020"
 
   mosquitto:
     image: eclipse-mosquitto:2
     volumes:
       - ./docker/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
     ports:
-      - "127.0.0.1:18883:1883"
+      - "127.0.0.1:${MODPOLL_MQTT_PORT:-18883}:1883"
