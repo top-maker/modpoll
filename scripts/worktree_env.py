@@ -33,9 +33,14 @@ def stable_hash(name):
     return int(result.stdout.split()[0])
 
 
+def port_step(name):
+    """The offset added to every default host port for a worktree directory name."""
+    return 10 * (1 + stable_hash(name) % 99)
+
+
 def derive(name):
     """The Compose project names and host ports for a worktree directory name."""
-    step = 10 * (1 + stable_hash(name) % 99)
+    step = port_step(name)
     slug = re.sub(r"[^a-z0-9_-]", "-", name.lower())
     values = {key: f"{default}-{slug}" for key, default in PROJECTS.items()}
     values.update({key: str(default + step) for key, default in PORTS.items()})
@@ -49,7 +54,7 @@ def main():
         return
     values = derive(root.name)
     target.write_text("".join(f"{key}={value}\n" for key, value in values.items()))
-    print(f"worktree_env: wrote {ENV_FILE}: {values['MODPOLL_PROJECT']}, ports +{int(values['MODSIM_LAB_PORT']) - 5020}")
+    print(f"worktree_env: wrote {ENV_FILE}: {values['MODPOLL_PROJECT']}, ports +{port_step(root.name)}")
 
 
 if __name__ == "__main__":

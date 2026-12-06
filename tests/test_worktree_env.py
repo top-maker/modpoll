@@ -71,6 +71,12 @@ class WorktreeEnvTest(unittest.TestCase):
         self.assertEqual(values["MODPOLL_MQTT_PORT"], str(18883 + step))
         self.assertEqual(values["MODSIM_LAB_PORT"], str(5020 + step))
 
+    def test_port_step_is_the_offset_of_every_derived_port(self):
+        step = worktree_env.port_step("feat-a")
+
+        self.assertEqual(step, 10 * (1 + cksum("feat-a") % 99))
+        self.assertEqual(worktree_env.derive("feat-a")["MODPOLL_MQTT_PORT"], str(18883 + step))
+
     def test_different_worktrees_get_different_project_names(self):
         a, b = self.worktree("feat-a"), self.worktree("feat-b")
 
