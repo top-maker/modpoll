@@ -14,9 +14,9 @@ python scripts/worktree_env.py
 """
 
 [tasks.setup]
-description = "Install local git pre-commit hooks for this clone"
-depends = ["deps"]
-run = "uv run --locked --no-sync pre-commit install --install-hooks --allow-missing-config"
+description = "Initialize this clone once in a terminal: confirm deps and the git pre-commit hooks, then summarize (only reports without a terminal)"
+raw = true
+run = "python scripts/setup_clone.py"
 
 [tasks.dev]
 description = "Run the modpoll Compose stack in the foreground (packages/modpoll/docker-compose.yml)"

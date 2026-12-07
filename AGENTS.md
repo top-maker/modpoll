@@ -41,6 +41,14 @@ These rules bind people and coding agents alike. Repo rules below take precedenc
 - Run `mise run check:history` (a full-history secret scan, also run in CI) before opening a pull request. Allowlist a gitleaks false positive in `.gitleaks.toml` by its fingerprint only.
 - Package tasks and the documentation build are described in `README.md`.
 
+### Dependencies and setup
+
+- `mise run deps` is the unattended, idempotent install: it syncs the locked uv workspace and, in a linked worktree, writes the ignored `.env.worktree` (see "Local Compose stacks in linked worktrees"). It is non-interactive and writes only ignored files in the checkout, so CI and new worktrees may call it.
+- `mise run setup` initializes a new clone once, run by a person in a terminal. It runs `scripts/setup_clone.py`, which checks two steps and shows each result before asking `[y/N]`: `deps`, which runs `mise run deps` as a confirmed step (the check is `uv sync --check` against `uv.lock`, plus `.env.worktree` in a linked worktree), and `hooks`, which installs the git pre-commit hooks with `uv run pre-commit install --install-hooks` (the check looks for pre-commit's marker in the hook file). The task does not use mise `depends`, so nothing runs before the script sees the terminal.
+- A declined or failed step affects only itself. The run ends with a summary of done, skipped and missing or failed steps, and exits non-zero when a step is missing or failed. Declining a step is a skip, not a failure.
+- Without a terminal on stdin, `setup` only reports: it writes nothing (no sync, hook install, git config change or other file change) and exits non-zero when a step is missing.
+- Child mise commands run with `MISE_TASK_RUN_AUTO_INSTALL=false`. `setup` never runs `mise trust`; trust the checkout's configuration yourself before running it.
+
 ### Git workflow exception
 
 This repository's base branch is `v2`, not `develop`. `main` is the 1.6.x maintenance line, and the CI and release workflows (and `release.py`) hardcode `v2`. Create feature branches from `v2` and merge them back into `v2`; wherever the TopMaker rules say the base branch, read `v2`. Never modify or push `main` directly. This exception ends when `v2` is merged into `main`.
