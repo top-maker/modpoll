@@ -6,6 +6,7 @@ on:
     paths:
       - packages/modpoll/**
       - packages/modpoll-wot/**
+      - mise.toml
       - pyproject.toml
       - uv.lock
       - .pre-commit-config.yaml
@@ -16,15 +17,12 @@ on:
     paths:
       - packages/modpoll/**
       - packages/modpoll-wot/**
+      - mise.toml
       - pyproject.toml
       - uv.lock
       - .pre-commit-config.yaml
       - .github/actions/**
       - .github/workflows/modpoll.yml
-
-defaults:
-  run:
-    working-directory: packages/modpoll
 
 # Job names are the check names the release guard requires (.github/scripts/release.py).
 jobs:
@@ -36,17 +34,24 @@ jobs:
       - name: Check out
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
-      - name: Set up uv
-        uses: ./.github/actions/setup-uv
+      - name: Set up mise
+        uses: jdx/mise-action@5228313ee0372e111a38da051671ca30fc5a96db # v3.6.3
         with:
-          package: modpoll
+          version: '2026.10.1'
+          install_args: python uv
+
+      - name: Install dependencies
+        run: mise run modpoll:deps
 
       - name: Run checks
-        run: make check
+        run: mise run modpoll:check
 
   tox:
     name: tox (${{ matrix.python-version }})
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: packages/modpoll
     permissions:
       contents: read
     strategy:
@@ -73,6 +78,9 @@ jobs:
   # Unchanged by TOOL-01: the interop checks keep their pinned 1.x baseline and simulator fixture.
   modsim-equivalence:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: packages/modpoll
     permissions:
       contents: read
     steps:

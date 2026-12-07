@@ -5,12 +5,14 @@ on:
     branches: [v2]
     paths:
       - packages/modpoll-wot/**
+      - mise.toml
       - pyproject.toml
       - uv.lock
       - .github/workflows/modpoll-wot.yml
   pull_request:
     paths:
       - packages/modpoll-wot/**
+      - mise.toml
       - pyproject.toml
       - uv.lock
       - .github/workflows/modpoll-wot.yml
@@ -18,14 +20,13 @@ on:
 permissions:
   contents: read
 
-defaults:
-  run:
-    working-directory: packages/modpoll-wot
-
 jobs:
   test:
     name: modpoll-wot test (${{ matrix.python-version }})
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: packages/modpoll-wot
     strategy:
       fail-fast: false
       matrix:
@@ -47,8 +48,9 @@ jobs:
       - uses: jdx/mise-action@5228313ee0372e111a38da051671ca30fc5a96db # v3.6.3
         with:
           version: '2026.10.1'
-          working_directory: packages/modpoll-wot
-      - run: mise run check
+          install_args: python uv
+      - run: mise run wot:deps
+      - run: mise run wot:check
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: distributions

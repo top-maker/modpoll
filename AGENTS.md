@@ -37,8 +37,9 @@ These rules bind people and coding agents alike. Repo rules below take precedenc
 
 - Base branch: `v2`.
 - Pull request titles use the types checked by the `validate` workflow.
-- Run `mise run gitleaks` (a full-history secret scan, also run in CI) before opening a pull request. Allowlist a gitleaks false positive in `.gitleaks.toml` by its fingerprint only.
-- Package tests and the documentation build are described in `README.md`; each package keeps its own `Makefile`.
+- Run `mise run check` before opening a pull request (runs all repository and package offline checks and tests).
+- Run `mise run check:history` (a full-history secret scan, also run in CI) before opening a pull request. Allowlist a gitleaks false positive in `.gitleaks.toml` by its fingerprint only.
+- Package tasks and the documentation build are described in `README.md`.
 
 ### Git workflow exception
 
@@ -47,5 +48,3 @@ This repository's base branch is `v2`, not `develop`. `main` is the 1.6.x mainte
 ### Local Compose stacks in linked worktrees
 
 Several checkouts of this repository (the main one and its linked worktrees) may run the Compose stacks at the same time. `mise run deps` first runs `uv sync --locked --all-packages --all-extras --group dev` (the `docs` group requires Python >=3.13, whereas `[tools]` pins `python = "3.12.13"`, so it stays separate), and then in a linked worktree, where `git rev-parse --git-dir` differs from `--git-common-dir`, writes the ignored `.env.worktree` with the project names `modpoll-<worktree directory name>` and `modsim-lab-<worktree directory name>` (`MODPOLL_PROJECT`, `MODSIM_LAB_PROJECT`) and the host ports `default + 10 * k` (`MODPOLL_MODSIM_PORT` 5020, `MODPOLL_MQTT_PORT` 18883, `MODSIM_LAB_PORT` 5020), where `k = 1 + (cksum of the directory name mod 99)`. `packages/modpoll/docker-compose.yml` and `packages/modsim/examples/docker-compose.yaml` read these variables; `mise run dev`, `dev:modsim` and `clean` load the file without overriding variables already set by the caller. The main checkout has no such file and keeps the defaults. Run `mise run deps` in each new linked worktree before starting a stack, and do not start it there with a bare `docker compose`. If two worktrees get the same `k`, the second port binding fails: rename one worktree, or set the variables by hand in its `.env.worktree`, which `deps` never overwrites. The modpoll and modsim lab stacks both default to host port 5020, so within one checkout run only one of them. No mise task takes a lock: the Compose build images are named per project, so nothing shared remains to serialize.
-
-**Temporary task-scope exception:** Root `mise run test` and `mise run check` currently cover only the root `worktree_env` script (`scripts/worktree_env.py`) and the Compose configurations (`packages/modpoll/docker-compose.yml`, `packages/modsim/examples/docker-compose.yaml`); package tests and checks temporarily remain in each package's `Makefile` (and `packages/modpoll-wot/mise.toml`) pending migration to the root `mise.toml`. This exception ends once all package tasks are aggregated at the repository root.

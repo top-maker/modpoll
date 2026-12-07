@@ -11,10 +11,6 @@ concurrency:
   group: release
   cancel-in-progress: false
 
-defaults:
-  run:
-    working-directory: packages/modpoll-wot
-
 jobs:
   publish:
     name: modpoll-wot release publish
@@ -31,24 +27,25 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          python "$GITHUB_WORKSPACE/.github/scripts/release.py" guard "$GITHUB_REF_NAME"
+          python .github/scripts/release.py guard "$GITHUB_REF_NAME"
           echo "VERSION=${GITHUB_REF_NAME#modpoll-wot-v}" >> "$GITHUB_ENV"
       - uses: jdx/mise-action@5228313ee0372e111a38da051671ca30fc5a96db # v3.6.3
         with:
           version: '2026.10.1'
-          working_directory: packages/modpoll-wot
-      - run: mise run check
+          install_args: python uv
+      - run: mise run wot:deps
+      - run: mise run wot:check
       - name: Check immutable version
         id: pypi
-        run: python "$GITHUB_WORKSPACE/.github/scripts/release.py" pypi "$GITHUB_REF_NAME"
+        run: python .github/scripts/release.py pypi "$GITHUB_REF_NAME"
       - name: Publish to PyPI
         if: steps.pypi.outputs.state == 'absent'
         # Trusted Publishing: PyPI accepts this workflow's OIDC identity; no token is stored.
-        run: uv publish --no-progress --trusted-publishing always dist/*
+        run: uv publish --no-progress --trusted-publishing always packages/modpoll-wot/dist/*
       - name: Verify the registry installation
         timeout-minutes: 15
         run: |
-          fixture="$PWD/tests/fixtures/modsim.tm.json"
+          fixture="$PWD/packages/modpoll-wot/tests/fixtures/modsim.tm.json"
           cd "$RUNNER_TEMP"
           for attempt in $(seq 1 20); do
             if uv run --isolated --no-project --no-cache --with "modpoll-wot==$VERSION" modpoll-wot validate "$fixture" --profile; then
@@ -62,7 +59,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 ||
-            gh release create "$GITHUB_REF_NAME" dist/* --verify-tag --prerelease --title "modpoll-wot $VERSION" --notes "See packages/modpoll-wot/CONTRACT.md and profile.md at this tag."
+            gh release create "$GITHUB_REF_NAME" packages/modpoll-wot/dist/* --verify-tag --prerelease --title "modpoll-wot $VERSION" --notes "See packages/modpoll-wot/CONTRACT.md and profile.md at this tag."
 
   docs:
     name: modpoll-wot release docs

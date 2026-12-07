@@ -51,10 +51,13 @@ Install Git and uv. `main` maintains the stable CSV release; select `v2` for WoT
     cd modpoll
     ```
 
-2. Install and activate the dev environment,
+2. Install the dev environment from the repository root,
 
     ```bash
-    make install
+    mise trust
+    mise install
+    mise run modpoll:deps
+    # Optional: run `mise run setup` once to install git pre-commit hooks.
     ```
 
 3. Create a branch for local development,
@@ -67,16 +70,16 @@ Install Git and uv. `main` maintains the stable CSV release; select `v2` for WoT
 
 4. Don't forget to add test cases for your added functionality in the `tests` directory.
 
-5. When you're done making changes, check that your changes pass the formatting tests,
+5. When you're done making changes, run the modpoll checks and offline unit tests from the repository root:
 
     ```bash
-    make check
+    mise run modpoll:check
     ```
 
-    Then, validate that all unit tests are passing:
+    To run only the offline unit tests (`mise run check` covers the whole repository):
 
     ```bash
-    uv run pytest tests -m "not integration"
+    mise run modpoll:test
     ```
 
 6. Commit your changes and push your branch to GitHub:

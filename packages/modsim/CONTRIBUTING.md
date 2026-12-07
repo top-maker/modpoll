@@ -1,14 +1,14 @@
 # Contributing to modsim
 
 Simulator code, runtime and simulation data changes target the affected tool
-line (`v2` for model-driven development). Run relevant checks from the root:
+line (`v2` for model-driven development). Run relevant checks from the repository root:
 
 ```sh
-uv sync --all-groups
-make check
-make test
-uv run python tools/generate-td.py --check
+mise run modsim:deps
+mise run modsim:check
 ```
+
+`mise run modsim:test` runs only the offline unit tests, and `mise run check` checks the whole repository.
 
 The documentation site for all three tools is built from `site/` at the repository root; see the repository
 README.

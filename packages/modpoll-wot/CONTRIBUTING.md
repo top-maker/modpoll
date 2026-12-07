@@ -5,13 +5,14 @@ modpoll and modsim, and released with tags `modpoll-wot-v<version>`; see the rep
 and the release flow. Releases `0.3.0a1` to `0.6.0a2` came from a separate modpoll-wot repository (now archived);
 their history was carried over.
 
-Install [mise](https://mise.jdx.dev/installing-mise.html), then run the source tests, build the wheel and sdist,
-and smoke-test the installed wheel:
+Install [mise](https://mise.jdx.dev/installing-mise.html), then from the repository root sync dependencies, run the source
+tests, build the wheel and sdist, and smoke-test the installed wheel:
 
 ```sh
 mise trust
 mise install
-mise run check
+mise run wot:deps
+mise run wot:check
 ```
 
 Released versions and tags are immutable. A failed publish never replaces an existing version: rerun the failed

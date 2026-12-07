@@ -1,11 +1,8 @@
 [tools]
 gitleaks = "8.30.1"
+node = "24.16.0"
 python = "3.12.13"
 uv = "0.11.19"
-
-[tasks.gitleaks]
-description = "Scan the full Git history (all refs) for secrets (matches are redacted in the output)"
-run = "gitleaks git --redact --no-banner --config .gitleaks.toml --log-opts=--all ."
 
 [tasks.deps]
 description = "Sync the locked uv workspace dependencies and, in a linked worktree, write .env.worktree so its local Compose stacks do not clash with another checkout's"
@@ -15,6 +12,11 @@ set -euo pipefail
 uv sync --locked --all-packages --all-extras --group dev
 python scripts/worktree_env.py
 """
+
+[tasks.setup]
+description = "Install local git pre-commit hooks for this clone"
+depends = ["deps"]
+run = "uv run --locked --no-sync pre-commit install --install-hooks --allow-missing-config"
 
 [tasks.dev]
 description = "Run the modpoll Compose stack in the foreground (packages/modpoll/docker-compose.yml)"
@@ -47,7 +49,8 @@ exec docker compose -f packages/modsim/examples/docker-compose.yaml up --build
 '''
 
 [tasks.clean]
-description = "Remove both local Compose stacks with their containers and volumes"
+description = "Remove local Compose stacks (with containers and volumes) and package build artifacts"
+depends = ["modpoll:clean", "modsim:clean", "wot:clean"]
 run = '''
 #!/usr/bin/env bash
 set -euo pipefail
@@ -63,15 +66,141 @@ docker compose -f packages/modsim/examples/docker-compose.yaml down -v
 '''
 
 [tasks.test]
-description = "Test the repository tasks and scripts against throwaway fixtures (no network)"
-run = "python -m unittest discover -s tests"
-
-[tasks.check]
-description = "Run the repository-level checks (worktree env script and Compose files); package checks stay in each package's Makefile"
-depends = ["test"]
+description = "Run all offline unit tests across the repository and packages"
+depends = ["modpoll:test", "modsim:test", "wot:test"]
 run = """
 #!/usr/bin/env bash
 set -euo pipefail
+python -m unittest discover -s tests
+uv run --locked --no-sync pytest -q .github/scripts
+"""
+
+[tasks.check]
+description = "Run all offline repository and package checks (lint, formatting, lockfile, Compose config, wheel smoke-test, and tests)"
+depends = ["test", "modpoll:check", "modsim:check", "wot:check"]
+run = """
+#!/usr/bin/env bash
+set -euo pipefail
+uv run --locked --no-sync ruff check scripts tests .github/scripts
 docker compose -f packages/modpoll/docker-compose.yml config --quiet
 docker compose -f packages/modsim/examples/docker-compose.yaml config --quiet
+"""
+
+[tasks."check:history"]
+description = "Scan the full Git history (all refs) for secrets (matches are redacted in the output)"
+run = "gitleaks git --redact --no-banner --config .gitleaks.toml --log-opts=--all ."
+
+[tasks."modpoll:deps"]
+description = "Sync locked modpoll dependencies (preserving other workspace packages in .venv)"
+run = "uv sync --locked --inexact --all-extras --group dev --package modpoll"
+
+[tasks."modpoll:test"]
+description = "Run the offline modpoll unit tests"
+run = 'uv run --locked --no-sync --directory packages/modpoll pytest tests -m "not integration"'
+
+[tasks."modpoll:check"]
+description = "Run offline checks and tests for modpoll"
+depends = ["modpoll:test"]
+run = """
+#!/usr/bin/env bash
+set -euo pipefail
+uv lock --check
+git ls-files -z packages/modpoll | xargs -0 uv run --locked --no-sync pre-commit run --config .pre-commit-config.yaml --files
+uv run --locked --no-sync ruff check packages/modpoll
+uv run --locked --no-sync --directory packages/modpoll deptry .
+"""
+
+[tasks."modpoll:clean"]
+description = "Remove modpoll build artifacts"
+run = "rm -rf packages/modpoll/dist"
+
+[tasks."modpoll:build"]
+description = "Build modpoll wheel and sdist into packages/modpoll/dist/"
+run = "uv build --no-sources --clear --package modpoll --out-dir packages/modpoll/dist"
+
+[tasks."modpoll:docker:build"]
+description = "Build the local modpoll Docker image"
+run = "docker build -f packages/modpoll/Dockerfile -t modpoll:dev ."
+
+[tasks."modsim:deps"]
+description = "Sync locked modsim dependencies (preserving other workspace packages in .venv)"
+run = "uv sync --locked --inexact --group dev --package modsim"
+
+[tasks."modsim:test"]
+description = "Run the offline modsim unit tests"
+run = "uv run --locked --no-sync --directory packages/modsim pytest --doctest-modules"
+
+[tasks."modsim:check"]
+description = "Run offline checks and tests for modsim"
+depends = ["modsim:test"]
+run = """
+#!/usr/bin/env bash
+set -euo pipefail
+uv lock --check
+git ls-files -z packages/modsim | xargs -0 uv run --locked --no-sync pre-commit run --config .pre-commit-config.yaml --files
+uv run --locked --no-sync --directory packages/modsim mypy
+uv run --locked --no-sync ruff check packages/modsim
+uv run --locked --no-sync --directory packages/modsim deptry .
+uv run --locked --no-sync --directory packages/modsim python tools/generate-td.py --check
+"""
+
+[tasks."modsim:clean"]
+description = "Remove modsim build artifacts"
+run = "rm -rf packages/modsim/dist"
+
+[tasks."modsim:build"]
+description = "Build modsim wheel and sdist into packages/modsim/dist/"
+run = "uv build --no-sources --clear --package modsim --out-dir packages/modsim/dist"
+
+[tasks."modsim:docker:build"]
+description = "Build the local modsim Docker image"
+run = "docker build -f packages/modsim/Dockerfile -t modsim:dev ."
+
+[tasks."modsim:docker:run"]
+description = "Build and run the local modsim Docker image"
+depends = ["modsim:docker:build"]
+run = "docker run --rm modsim:dev"
+
+[tasks."wot:deps"]
+description = "Sync locked modpoll-wot dependencies (preserving other workspace packages in .venv)"
+run = "uv sync --locked --inexact --group dev --package modpoll-wot"
+
+[tasks."wot:test"]
+description = "Run the modpoll-wot source test suite with coverage"
+run = "uv run --locked --no-sync --directory packages/modpoll-wot pytest -q --cov"
+
+[tasks."wot:clean"]
+description = "Remove modpoll-wot build artifacts"
+run = "rm -rf packages/modpoll-wot/dist"
+
+[tasks."wot:build"]
+description = "Build modpoll-wot wheel and sdist into packages/modpoll-wot/dist/"
+run = "uv build --no-sources --clear --package modpoll-wot --out-dir packages/modpoll-wot/dist"
+
+[tasks."wot:check"]
+description = "Lint modpoll-wot, run its tests, build its distributions, and smoke-test the installed wheel"
+depends = ["wot:test", "wot:build"]
+run = """
+#!/usr/bin/env bash
+set -euo pipefail
+uv run --locked --no-sync ruff check packages/modpoll-wot
+fixture="$PWD/packages/modpoll-wot/tests/fixtures/modsim.tm.json"
+numeric="$PWD/packages/modpoll-wot/tests/fixtures/numeric.tm.json"
+report="$PWD/packages/modpoll-wot/tests/fixtures/numeric.report.json"
+shopt -s nullglob
+set -- "$PWD"/packages/modpoll-wot/dist/*.whl
+[ "$#" -eq 1 ] || { echo "Expected 1 wheel in packages/modpoll-wot/dist, found $#" >&2; exit 1; }
+wheel=$1
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+UV_PROJECT_ENVIRONMENT="$tmp/.venv" uv sync --locked --offline --no-dev --no-install-project --package modpoll-wot
+uv pip install --offline --no-deps --python "$tmp/.venv/bin/python" "$wheel"
+cd "$tmp"
+"$tmp/.venv/bin/modpoll-wot" validate "$fixture" --profile
+"$tmp/.venv/bin/modpoll-wot" export "$fixture" --host 127.0.0.1 --port 5020 -o instance.td.json
+"$tmp/.venv/bin/modpoll-wot" validate instance.td.json --profile
+"$tmp/.venv/bin/modpoll-wot" fingerprint "$fixture" > /dev/null
+"$tmp/.venv/bin/modpoll-wot" validate-report "$report" --model "$numeric"
+printf '{"numeric": {"counter": 7, "missing": null}}' > snapshot.json
+"$tmp/.venv/bin/modpoll-wot" validate snapshot.json --kind data
 """

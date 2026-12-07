@@ -1,2 +1,3 @@
 /site/_build/
 .env.worktree
+__pycache__/

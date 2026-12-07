@@ -25,4 +25,4 @@ jobs:
         with:
           version: '2026.10.1'
           install_args: gitleaks
-      - run: mise run gitleaks
+      - run: mise run check:history

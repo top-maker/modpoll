@@ -16,19 +16,25 @@ their former repositories are archived.
 
 ## Development
 
+All tasks run from the repository root with [mise](https://mise.jdx.dev/installing-mise.html):
+
 ```bash
-uv sync --all-packages --all-extras --all-groups
-cd packages/modpoll && uv run pytest
+mise trust
+mise install
+mise run deps
+mise run check
 ```
 
-Each package keeps its own `Makefile`, tests and release notes. `integration/` runs this commit's modsim and
+Run `mise run setup` once to install git pre-commit hooks, `mise run test` to run offline unit tests across the
+repository and packages, and `mise tasks` to list package-scoped tasks (`modpoll:*`, `modsim:*`, `wot:*`).
+Each package keeps its own tests and release notes. `integration/` runs this commit's modsim and
 modpoll against each other with modpoll-wot's conformance model, over Modbus TCP and RTU on a virtual serial
 port, and reads a round-trip matrix (data type × byte and word order × multiplier × boundary value) with
-modpoll, pymodbus and node-wot (`uv run pytest integration` after the sync above; node-wot needs
+modpoll, pymodbus and node-wot (`uv run pytest integration` after `mise run deps`; node-wot needs
 `npm ci --prefix packages/modpoll/tools/wot-interop`). A release is a tag named after the package,
 for example `modsim-v2.0.0a13`, which runs that package's release workflow.
 
-Run `mise run gitleaks` for a full-history secret scan (it also runs in CI).
+Run `mise run check:history` for a full-history secret scan (it also runs in CI).
 
 The documentation site for all three packages is built from `site/` with Sphinx, MyST and Furo. Its dependency
 group needs Python 3.13 or later:
