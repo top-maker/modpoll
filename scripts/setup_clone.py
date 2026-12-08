@@ -1,4 +1,4 @@
-"""Initialize this clone: check each setup step, ask before writing, then summarize.
+"""Initialize this clone: check each setup step, confirm before writing, then summarize.
 
 Run by `mise run setup` in a terminal, once per clone. Steps:
 
@@ -7,7 +7,9 @@ Run by `mise run setup` in a terminal, once per clone. Steps:
 - hooks: install the git pre-commit hooks. Its check looks for pre-commit's
   marker in the hook file git runs.
 
-Each step prints its check result first and writes only after a `[y/N]` answer.
+Each confirmation is `[Y/n]`: Enter accepts. No step here can lose data (none
+overwrites or deletes a file, key or uncommitted work), so none defaults to no.
+A command's output is captured and shown only when its step fails.
 Without a terminal on stdin nothing is written: the script only reports, and
 exits non-zero when a step is missing. A declined or failed step affects only
 itself. `mise trust` is left to the caller, and no secret value is printed.
@@ -34,7 +36,10 @@ HOOKS_INSTALL = [
     "--install-hooks",
     "--allow-missing-config",
 ]
+# Lines of a failed command's output shown under its step.
+TAIL_LINES = 20
 
+PRESENT = "present"
 DONE = "done"
 SKIPPED = "skipped"
 MISSING = "missing"
@@ -48,30 +53,50 @@ class Check:
 
 
 @dataclass(frozen=True)
+class Applied:
+    ok: bool
+    reason: str
+    output: str
+
+
+@dataclass(frozen=True)
 class Step:
     name: str
+    title: str
+    question: str
+    done: str
     check: Callable[[], Check]
-    apply: Callable[[], bool]
+    apply: Callable[[], Applied]
 
 
 @dataclass(frozen=True)
 class Outcome:
     name: str
+    title: str
     status: str
     detail: str
 
 
-def run_command(cmd: list[str]) -> Optional[int]:
-    """Run a write command with the terminal attached, without auto-installing mise tools.
+def line(status: str, text: str) -> None:
+    print(f"  {status:<9}{text}")
 
-    Returns the exit code, or None when the command cannot start.
-    """
+
+def repository_name() -> str:
+    """The parent of the common Git directory, so a linked worktree reports its main checkout's name."""
+    return Path(rev_parse("--git-common-dir")).parent.name
+
+
+def run_command(cmd: list[str]) -> Applied:
+    """Run a write command with its output captured, without auto-installing mise tools."""
     env = {**os.environ, "MISE_TASK_RUN_AUTO_INSTALL": "false"}
     try:
-        return subprocess.run(cmd, env=env).returncode
+        result = subprocess.run(cmd, env=env, capture_output=True, text=True)
     except OSError as error:
-        print(f"setup: cannot run {' '.join(cmd)}: {error}")
-        return None
+        return Applied(False, f"could not start: {error.strerror or error}", "")
+    output = "\n".join(part.rstrip() for part in (result.stdout, result.stderr) if part and part.strip())
+    if result.returncode != 0:
+        return Applied(False, f"exited with status {result.returncode}", output)
+    return Applied(True, "", "")
 
 
 def deps_check() -> Check:
@@ -99,53 +124,82 @@ def hooks_check() -> Check:
 
 def steps() -> list[Step]:
     return [
-        Step("deps", deps_check, lambda: run_command(["mise", "run", "deps"]) == 0),
-        Step("hooks", hooks_check, lambda: run_command(HOOKS_INSTALL) == 0),
+        Step(
+            name="deps",
+            title="install dependencies",
+            question="Install dependencies",
+            done="environment in sync with uv.lock",
+            check=deps_check,
+            apply=lambda: run_command(["mise", "run", "deps"]),
+        ),
+        Step(
+            name="hooks",
+            title="install git pre-commit hooks",
+            question="Install git pre-commit hooks",
+            done="pre-commit hook installed",
+            check=hooks_check,
+            apply=lambda: run_command(HOOKS_INSTALL),
+        ),
     ]
 
 
 def ask_yes(question: str) -> bool:
+    """Enter accepts; EOF on the terminal is a no."""
     try:
-        answer = input(f"{question} [y/N] ")
+        answer = input(question).strip().lower()
     except EOFError:
         return False
-    return answer.strip().lower() in ("y", "yes")
+    return answer in ("", "y", "yes")
+
+
+def tail_lines(output: str) -> list[str]:
+    return output.split("\n")[-TAIL_LINES:] if output else []
 
 
 def run_step(step: Step, ask: Optional[Callable[[str], bool]]) -> Outcome:
-    """Show the check, then apply the step only if it is not ready and may be applied.
+    """Apply the step only if it is not ready, may be applied and is confirmed.
 
     `ask` is None without a terminal: the step is then only reported.
     """
     check = step.check()
-    print(f"[{step.name}] {'ready' if check.ready else 'not ready'}: {check.detail}")
     if check.ready:
-        return Outcome(step.name, DONE, "already ready")
+        line(PRESENT, f"{step.title}: {check.detail}")
+        return Outcome(step.name, step.title, PRESENT, check.detail)
     if ask is None:
-        return Outcome(step.name, MISSING, "not ready; run setup in a terminal to apply it")
-    if not ask(f"Run {step.name} now?"):
-        return Outcome(step.name, SKIPPED, "declined")
-    if not step.apply():
-        return Outcome(step.name, FAILED, "command failed, see output above")
-    return Outcome(step.name, DONE, "applied")
+        line(MISSING, f"{step.title}: {check.detail}")
+        return Outcome(step.name, step.title, MISSING, check.detail)
+    if not ask(f"  {step.question}? [Y/n] "):
+        line(SKIPPED, f"{step.title} (declined)")
+        return Outcome(step.name, step.title, SKIPPED, "declined")
+    applied = step.apply()
+    if not applied.ok:
+        line(FAILED, f"{step.title}: {applied.reason}")
+        for tail in tail_lines(applied.output):
+            print(f"    {tail}")
+        return Outcome(step.name, step.title, FAILED, applied.reason)
+    line(DONE, f"{step.title}: {step.done}")
+    return Outcome(step.name, step.title, DONE, step.done)
 
 
-def summarize(outcomes: list[Outcome]) -> int:
-    print("Summary:")
-    for status in (DONE, SKIPPED, MISSING, FAILED):
-        items = [o for o in outcomes if o.status == status]
-        listed = ", ".join(f"{o.name} ({o.detail})" for o in items) or "none"
-        print(f"  {status}: {listed}")
-    return 1 if any(o.status in (MISSING, FAILED) for o in outcomes) else 0
+def summarize(name: str, outcomes: list[Outcome]) -> int:
+    counts = {status: sum(o.status == status for o in outcomes) for status in (DONE, SKIPPED, MISSING, FAILED)}
+    print(f"{name}: done {counts[DONE]}, skipped {counts[SKIPPED]}, missing {counts[MISSING]}, failed {counts[FAILED]}")
+    for outcome in outcomes:
+        if outcome.status in (MISSING, FAILED):
+            line(outcome.status, f"{outcome.title}: {outcome.detail}")
+    return 1 if counts[MISSING] or counts[FAILED] else 0
 
 
 def main() -> int:
     os.chdir(rev_parse("--show-toplevel"))
+    name = repository_name()
+    print(f"== {name}: setup ==")
     interactive = sys.stdin.isatty()
-    if not interactive:
-        print("setup: stdin is not a terminal; reporting only, nothing will be written")
     ask = ask_yes if interactive else None
-    return summarize([run_step(step, ask) for step in steps()])
+    outcomes = [run_step(step, ask) for step in steps()]
+    if not interactive:
+        print("No terminal on stdin: checked only, nothing was written. Run `mise run setup` in a terminal to apply the missing steps.")
+    return summarize(name, outcomes)
 
 
 if __name__ == "__main__":

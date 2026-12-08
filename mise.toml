@@ -6,6 +6,7 @@ uv = "0.11.19"
 
 [tasks.deps]
 description = "Sync the locked uv workspace dependencies and, in a linked worktree, write .env.worktree so its local Compose stacks do not clash with another checkout's"
+quiet = true
 run = """
 #!/usr/bin/env bash
 set -euo pipefail
@@ -15,6 +16,7 @@ python scripts/worktree_env.py
 
 [tasks.setup]
 description = "Initialize this clone once in a terminal: confirm deps and the git pre-commit hooks, then summarize (only reports without a terminal)"
+quiet = true
 raw = true
 run = "python scripts/setup_clone.py"
 
