@@ -36,22 +36,28 @@ These rules bind people and coding agents alike. Repo rules below take precedenc
 ## Repo rules（本仓规则）
 
 - Base branch: `v2`.
-- Pull request titles use the types checked by the `validate` workflow.
-- Run `mise run check` before opening a pull request (runs all repository and package offline checks and tests).
-- Run `mise run check:history` (a full-history secret scan, also run in CI) before opening a pull request. Allowlist a gitleaks false positive in `.gitleaks.toml` by its fingerprint only.
+- Commit subjects are Conventional Commits headers (`feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`, `ci`, `chore`, `revert`). `check:full` checks every non-merge commit of `main..HEAD` (`scripts/check_commit_messages.py`) after the starting commit `MODPOLL_COMMIT_FORMAT_SINCE` in `mise.toml`; history pushed before that commit is left as it is.
+- `mise run check` is the fast core gate, offline after `mise run deps` and within a minute: lockfile, ruff lint, `ruff format --check` on `packages/modpoll` and `packages/modsim`, `scripts/check_files.py` (JSON, TOML and YAML parse, no CRLF, no case conflicts) and `git diff --check` on the same paths, mypy, deptry, the generated TD, a gitleaks scan of the files git does not ignore, the Compose configs, and the core tests: the repository tests, modpoll and modsim without the `integration` marker, and modpoll-wot. `.githooks/pre-commit` runs it on every commit.
+- `mise run check:full` is the release gate: `check`, then the full `test`, `check:history` (the full-history secret scan), the commit subjects, `wot:check` with `wot:consumer` and `wot:matrix`, `modpoll:tox`, `modsim:tox`, `modsim:replay`, `modsim:catalog-interop`, `modpoll:interop`, `integration:test`, `docs:build` and `docs:links`. It needs the network, Docker and npm, and a task names a missing prerequisite instead of skipping it. CI runs it on pull requests to `main`; the cross-platform `single-device` acceptance runs only in CI.
+- `mise run test` runs every suite in full; `mise run test <path>... [pytest options]` runs only those tests, a path under `packages/<package>/` in that package's directory.
+- Allowlist a gitleaks false positive in `.gitleaks.toml` by its fingerprint only.
 - Package tasks and the documentation build are described in `README.md`.
 
 ### Dependencies and setup
 
 - `mise run deps` is the unattended, idempotent install: it syncs the locked uv workspace and, in a linked worktree, writes the ignored `.env.worktree` (see "Local Compose stacks in linked worktrees"). It is non-interactive and writes only ignored files in the checkout, so CI and new worktrees may call it.
-- `mise run setup` initializes a new clone once, run by a person in a terminal. It runs `scripts/setup_clone.py`, which checks two steps and asks `[Y/n]` before each write (Enter accepts; no step here can lose data, so none defaults to no): `deps`, which runs `mise run deps` as a confirmed step (the check is `uv sync --check` against `uv.lock`, plus `.env.worktree` in a linked worktree), and `hooks`, which installs the git pre-commit hooks with `uv run --locked --no-sync pre-commit install --install-hooks --allow-missing-config` (the check looks for pre-commit's marker in the hook file). The task does not use mise `depends`, so nothing runs before the script sees the terminal.
+- `mise run setup` initializes a new clone once, run by a person in a terminal. It runs `scripts/setup_clone.py`, which checks two steps and asks `[Y/n]` before each write (Enter accepts; no step here can lose data, so none defaults to no): `deps`, which runs `mise run deps` as a confirmed step (the check is `uv sync --check` against `uv.lock`, plus `.env.worktree` in a linked worktree), and `hooks`, which enables the tracked hooks in `.githooks` with `git config core.hooksPath .githooks` (the check reads `core.hooksPath`; the setting is in the repository's shared git config, so it covers every worktree). The task does not use mise `depends`, so nothing runs before the script sees the terminal.
 - Output starts with `== <repo>: setup ==` and shows one line per step (done, present, skipped, missing or failed, with a short result). A command's output is captured and shown only when its step fails. A declined or failed step affects only itself. The last line summarizes done, skipped, missing and failed counts, followed by the missing or failed steps, and the run exits non-zero when a step is missing or failed. Declining a step is a skip, not a failure.
-- Without a terminal on stdin, `setup` only reports: it writes nothing (no sync, hook install, git config change or other file change) and exits non-zero when a step is missing.
+- Without a terminal on stdin, `setup` only reports: it writes nothing (no sync, git config change or other file change) and exits non-zero when a step is missing.
 - Child mise commands run with `MISE_TASK_RUN_AUTO_INSTALL=false`. `setup` never runs `mise trust`; trust the checkout's configuration yourself before running it.
 
 ### Git workflow exception
 
 This repository's base branch is `v2`, not `develop`. `main` is the 1.6.x maintenance line, and the CI and release workflows (and `release.py`) hardcode `v2`. Create feature branches from `v2` and merge them back into `v2`; wherever the TopMaker rules say the base branch, read `v2`. Never modify or push `main` directly. This exception ends when `v2` is merged into `main`.
+
+### CI exception until v2 is merged into main
+
+Releases are tagged on `v2`, and the release guard (`.github/scripts/release.py`) requires the per-package CI jobs to have succeeded on the release commit. Until `v2` is merged into `main`, every push to `v2` therefore still runs the `check:full` components as those jobs (`modpoll.yml`, `modsim.yml`, `modpoll-wot.yml`, `integration.yml`, `modsim-acceptance.yml`, `docs.yml`, `release-tooling.yml`, `gitleaks.yaml`, filtered by path, job names unchanged), each calling only mise tasks; pull requests to `v2` run only `check` (`check.yml`), and pull requests to `main` run `check:full`. Once `v2` is merged into `main`, CI takes the default form of the TopMaker rules: `check` on pushes and pull requests to the base branch, `check:full` on pull requests to `main`.
 
 ### Local Compose stacks in linked worktrees
 

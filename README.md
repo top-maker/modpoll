@@ -25,8 +25,12 @@ mise run deps
 mise run check
 ```
 
-Run `mise run setup` once to install git pre-commit hooks, `mise run test` to run offline unit tests across the
-repository and packages, and `mise tasks` to list package-scoped tasks (`modpoll:*`, `modsim:*`, `wot:*`).
+Run `mise run setup` once to enable the git hooks in `.githooks` (the commit hook runs `mise run check`). `mise run
+check` is the fast core gate (offline, within a minute); `mise run check:full` is the release gate that pull
+requests to `main` run, adding the full tests, history secret scan, commit subjects, builds, Python matrices,
+interop, integration and documentation (it needs the network, Docker and npm). `mise run test` runs every test
+suite in full, `mise run test packages/modsim/tests/test_codec.py -k tcp` only the given tests, and `mise tasks`
+lists package-scoped tasks (`modpoll:*`, `modsim:*`, `wot:*`).
 Each package keeps its own tests and release notes. `integration/` runs this commit's modsim and
 modpoll against each other with modpoll-wot's conformance model, over Modbus TCP and RTU on a virtual serial
 port, and reads a round-trip matrix (data type × byte and word order × multiplier × boundary value) with
@@ -34,7 +38,7 @@ modpoll, pymodbus and node-wot (`uv run pytest integration` after `mise run deps
 `npm ci --prefix packages/modpoll/tools/wot-interop`). A release is a tag named after the package,
 for example `modsim-v2.0.0a13`, which runs that package's release workflow.
 
-Run `mise run check:history` for a full-history secret scan (it also runs in CI).
+`mise run check:history` is the full-history secret scan, part of `check:full`.
 
 The documentation site for all three packages is built from `site/` with Sphinx, MyST and Furo. Its dependency
 group needs Python 3.13 or later:
@@ -45,5 +49,6 @@ uv run --no-sync sphinx-build -W -b html site site/_build/html
 uv run --no-sync sphinx-autobuild site site/_build/html
 ```
 
-Pull requests build it with warnings as errors and check its links. Each package release publishes it from the
+`mise run docs:build` builds it with warnings as errors and `mise run docs:links` checks its links (both part of
+`check:full`). Each package release publishes it from the
 release tag to `/v2/`; a modpoll-wot release also publishes `/vocab/wot-modbus/`.

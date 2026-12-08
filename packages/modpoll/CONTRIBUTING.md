@@ -57,7 +57,7 @@ Install Git and uv. `main` maintains the stable CSV release; select `v2` for WoT
     mise trust
     mise install
     mise run modpoll:deps
-    # Optional: run `mise run setup` once to install git pre-commit hooks.
+    # Optional: run `mise run setup` once to enable the git hooks in `.githooks`.
     ```
 
 3. Create a branch for local development,
