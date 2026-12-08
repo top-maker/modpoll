@@ -88,6 +88,13 @@ def test_the_release_runs_check_full_before_publishing(package):
     )
 
 
+def test_docs_publish_runs_only_for_a_release_tag():
+    # Without a tag, the reusable docs workflow must publish nothing: an empty ref would check out the
+    # default branch and replace /v2/ on gh-pages with its build.
+    jobs = yaml.safe_load((WORKFLOWS / "docs.yml").read_text())["jobs"]
+    assert jobs["publish"]["if"] == "${{ inputs.tag }}"
+
+
 def test_modsim_is_also_accepted_on_every_operating_system():
     checks = release.PACKAGES["modsim"].checks
     for system in ("ubuntu-latest", "macos-latest", "windows-latest"):

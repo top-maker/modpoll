@@ -24,6 +24,7 @@ permissions:
 jobs:
   publish:
     name: docs publish
+    if: ${{ inputs.tag }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
