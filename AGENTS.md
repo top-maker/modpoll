@@ -11,8 +11,8 @@ These rules bind people and coding agents alike. Repo rules below take precedenc
 - Never commit to or push `main` directly. The base branch reaches `main` only through a pull request merged with "Rebase and merge". If `main` has commits the base branch lacks, rebase the base branch onto the latest `main` first. Tidy up commits locally before opening the pull request.
 - Before a change goes to `main`, review the whole diff against `main` using `CODING_STANDARDS.md` and what the originating issue or spec asked for, and resolve the findings before opening the pull request.
 - Commit each complete feature with a Conventional Commits message. Do not push unless the task authorizes it.
-- Once a change passes its checks, fast-forward it into the base branch locally (when that is not possible, merge the latest base branch in and rerun the checks), then delete the feature branch or worktree, unless a review or pull request was asked for.
-- Before opening a pull request: no secrets, no unrelated dirty files, and tests and build pass.
+- Once a change passes `mise run check`, fast-forward it into the base branch locally (when that is not possible, merge the latest base branch in and rerun the checks), then delete the feature branch or worktree, unless a review or pull request was asked for.
+- Before opening a pull request: no secrets, no unrelated dirty files, and `mise run check:full` passes.
 
 ### Checkouts（检出）
 
