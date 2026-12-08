@@ -1,0 +1,7 @@
+setupAgentStartupPolicy: wait-for-setup
+scripts:
+  setup: >-
+    configs="$(git ls-files -- '*mise.toml')"
+    && printf '%s\n' "$configs" | while IFS= read -r config;
+    do [ -z "$config" ] || mise trust "$config" || exit 1; done
+    && WS_MAIN_CHECKOUT="$ORCA_ROOT_PATH" mise run deps
