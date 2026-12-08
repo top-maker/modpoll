@@ -309,10 +309,9 @@ def test_legacy_bool16_full_span_write_preserves_padding(tmp_path):
 @pytest.mark.integration
 def test_tcp_wide_values_partial_writes_and_writeonly(tmp_path):
     import os
-    import socket
-    import subprocess
     import sys
-    import time
+
+    from ports import serve
     from pymodbus.client import ModbusTcpClient
 
     properties = {
@@ -339,96 +338,87 @@ def test_tcp_wide_values_partial_writes_and_writeonly(tmp_path):
     configure_properties(tmp_path, properties, initial)
     data_path = tmp_path / "initial.data.json"
     data_path.write_text(json.dumps({"version": "1", "initial": initial}))
-    with socket.socket() as reservation:
-        reservation.bind(("127.0.0.1", 0))
-        port = reservation.getsockname()[1]
     root = Path(__file__).resolve().parents[1]
+    process, port = serve(
+        lambda port: [
+            sys.executable,
+            "-m",
+            "modsim",
+            "--config",
+            str(tmp_path / "codec.tm.json"),
+            "--data",
+            str(data_path),
+            "--port",
+            str(port),
+            "--unit-id",
+            "1",
+        ],
+        tmp_path / "server.log",
+        timeout=8,
+        cwd=tmp_path,
+        env={**os.environ, "PYTHONPATH": str(root)},
+    )
     client = ModbusTcpClient("127.0.0.1", port=port, timeout=0.5, retries=0)
-    with (tmp_path / "server.log").open("w+") as log:
-        process = subprocess.Popen(
-            [
-                sys.executable,
-                "-m",
-                "modsim",
-                "--config",
-                str(tmp_path / "codec.tm.json"),
-                "--data",
-                str(data_path),
-                "--port",
-                str(port),
-                "--unit-id",
-                "1",
-            ],
-            cwd=tmp_path,
-            env={**os.environ, "PYTHONPATH": str(root)},
-            stdout=log,
-            stderr=log,
+    try:
+        assert client.connect()
+        expected = [
+            0x1234,
+            0x5678,
+            0x0123,
+            0x4567,
+            0x89AB,
+            0xCDEF,
+            0x3FC0,
+            0,
+            0xC029,
+            0,
+            0,
+            0,
+            0x6162,
+            0x6300,
+            0,
+        ]
+        assert (
+            client.read_holding_registers(0, count=15, device_id=1).registers
+            == expected
         )
-        try:
-            deadline = time.monotonic() + 8
-            while not client.connect():
-                if process.poll() is not None or time.monotonic() > deadline:
-                    log.seek(0)
-                    pytest.fail(log.read())
-                time.sleep(0.05)
-            expected = [
-                0x1234,
-                0x5678,
-                0x0123,
-                0x4567,
-                0x89AB,
-                0xCDEF,
-                0x3FC0,
-                0,
-                0xC029,
-                0,
-                0,
-                0,
-                0x6162,
-                0x6300,
-                0,
-            ]
-            assert (
-                client.read_holding_registers(0, count=15, device_id=1).registers
-                == expected
-            )
-            assert client.read_holding_registers(15, device_id=1).isError()
-            assert not client.write_register(15, 9, device_id=1).isError()
-            assert not client.write_coil(8, True, device_id=1).isError()
-            assert client.read_coils(8, count=1, device_id=1).isError()
-            assert (
-                client.read_coils(0, count=8, device_id=1).bits[:8] == initial["flags"]
-            )
-            assert not client.write_coils(0, [False] * 8, device_id=1).isError()
-            assert client.read_coils(0, count=8, device_id=1).bits[:8] == [False] * 8
-            assert client.write_register(7, 1, device_id=1).isError()
-            assert client.read_holding_registers(6, count=2, device_id=1).registers == [
-                0x3FC0,
-                0,
-            ]
-            assert not client.write_register(6, 0x3F80, device_id=1).isError()
-            assert client.read_holding_registers(6, count=2, device_id=1).registers == [
-                0x3F80,
-                0,
-            ]
-            assert not client.write_registers(
-                2, [0xFEDC, 0xBA98, 0x7654, 0x3210], device_id=1
-            ).isError()
-            assert client.read_holding_registers(2, count=4, device_id=1).registers == [
-                0xFEDC,
-                0xBA98,
-                0x7654,
-                0x3210,
-            ]
-            assert client.write_registers(12, [0xFFFF, 0, 0], device_id=1).isError()
-            assert client.read_holding_registers(
-                12, count=3, device_id=1
-            ).registers == [0x6162, 0x6300, 0]
-        finally:
-            client.close()
-            process.terminate()
-            process.wait(timeout=5)
-        assert process.returncode == 0
+        assert client.read_holding_registers(15, device_id=1).isError()
+        assert not client.write_register(15, 9, device_id=1).isError()
+        assert not client.write_coil(8, True, device_id=1).isError()
+        assert client.read_coils(8, count=1, device_id=1).isError()
+        assert client.read_coils(0, count=8, device_id=1).bits[:8] == initial["flags"]
+        assert not client.write_coils(0, [False] * 8, device_id=1).isError()
+        assert client.read_coils(0, count=8, device_id=1).bits[:8] == [False] * 8
+        assert client.write_register(7, 1, device_id=1).isError()
+        assert client.read_holding_registers(6, count=2, device_id=1).registers == [
+            0x3FC0,
+            0,
+        ]
+        assert not client.write_register(6, 0x3F80, device_id=1).isError()
+        assert client.read_holding_registers(6, count=2, device_id=1).registers == [
+            0x3F80,
+            0,
+        ]
+        assert not client.write_registers(
+            2, [0xFEDC, 0xBA98, 0x7654, 0x3210], device_id=1
+        ).isError()
+        assert client.read_holding_registers(2, count=4, device_id=1).registers == [
+            0xFEDC,
+            0xBA98,
+            0x7654,
+            0x3210,
+        ]
+        assert client.write_registers(12, [0xFFFF, 0, 0], device_id=1).isError()
+        assert client.read_holding_registers(12, count=3, device_id=1).registers == [
+            0x6162,
+            0x6300,
+            0,
+        ]
+    finally:
+        client.close()
+        process.terminate()
+        process.wait(timeout=5)
+    assert process.returncode == 0
 
 
 @pytest.mark.parametrize(

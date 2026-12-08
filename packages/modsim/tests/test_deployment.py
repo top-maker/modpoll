@@ -8,11 +8,11 @@ from pathlib import Path
 import socket
 import subprocess
 import sys
-import time
 from unittest.mock import patch
 
 import pytest
 import yaml
+from ports import serve
 from pymodbus.client import ModbusTcpClient
 
 from modsim.manifest import load_deployment
@@ -197,51 +197,45 @@ def test_remote_model_uses_https_raw_and_shared_json_checks():
 
 @pytest.mark.integration
 def test_multi_device_listener_loopback_and_shutdown(tmp_path):
-    with socket.socket() as reservation:
-        reservation.bind(("127.0.0.1", 0))
-        port = reservation.getsockname()[1]
-    path = build(
-        tmp_path,
-        [
-            device(1, initial={"AO0_RAW": 10}),
-            device(
-                2,
-                data=str(
-                    ROOT / "tests/fixtures/io-module/simulation/adam-6024.data.json"
+    def command(port):
+        path = build(
+            tmp_path,
+            [
+                device(1, initial={"AO0_RAW": 10}),
+                device(
+                    2,
+                    data=str(
+                        ROOT / "tests/fixtures/io-module/simulation/adam-6024.data.json"
+                    ),
                 ),
-            ),
-        ],
-        port=port,
-    ).deployment
+            ],
+            port=port,
+        ).deployment
+        return [sys.executable, "-m", "modsim", "up", "-f", str(path)]
+
+    process, port = serve(
+        command,
+        tmp_path / "server.log",
+        timeout=8,
+        cwd=tmp_path,
+        env={**os.environ, "PYTHONPATH": str(ROOT)},
+    )
     client = ModbusTcpClient("127.0.0.1", port=port, timeout=0.5, retries=0)
-    with (tmp_path / "server.log").open("w+") as log:
-        process = subprocess.Popen(
-            [sys.executable, "-m", "modsim", "up", "-f", str(path)],
-            cwd=tmp_path,
-            env={**os.environ, "PYTHONPATH": str(ROOT)},
-            stdout=log,
-            stderr=log,
-        )
-        try:
-            deadline = time.monotonic() + 8
-            while not client.connect():
-                if process.poll() is not None or time.monotonic() >= deadline:
-                    log.seek(0)
-                    pytest.fail(log.read())
-                time.sleep(0.05)
-            assert client.read_holding_registers(10, device_id=1).registers == [10]
-            assert not client.write_register(10, 432, device_id=2).isError()
-            assert client.read_input_registers(0, device_id=2).registers == [432]
-            assert client.read_holding_registers(10, device_id=1).registers == [10]
-            assert not client.write_coil(16, True, device_id=2).isError()
-            assert client.read_discrete_inputs(0, device_id=2).bits[0] is True
-            assert client.read_input_registers(0, device_id=3).isError()
-            assert client.read_coils(18, device_id=2).isError()
-        finally:
-            client.close()
-            process.terminate()
-            process.wait(timeout=5)
-        assert process.returncode == 0
+    try:
+        assert client.connect()
+        assert client.read_holding_registers(10, device_id=1).registers == [10]
+        assert not client.write_register(10, 432, device_id=2).isError()
+        assert client.read_input_registers(0, device_id=2).registers == [432]
+        assert client.read_holding_registers(10, device_id=1).registers == [10]
+        assert not client.write_coil(16, True, device_id=2).isError()
+        assert client.read_discrete_inputs(0, device_id=2).bits[0] is True
+        assert client.read_input_registers(0, device_id=3).isError()
+        assert client.read_coils(18, device_id=2).isError()
+    finally:
+        client.close()
+        process.terminate()
+        process.wait(timeout=5)
+    assert process.returncode == 0
     with socket.socket() as check:
         # Match server reuse semantics: TIME_WAIT is not a live listener.
         check.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)

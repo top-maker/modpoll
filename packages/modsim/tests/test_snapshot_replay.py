@@ -7,11 +7,10 @@ installed; modsim and modpoll stay independent installations.
 import json
 import os
 from pathlib import Path
-import socket
 import subprocess
 import sys
-import time
 
+from ports import serve
 import pytest
 
 MODPOLL = os.environ.get("MODSIM_TEST_MODPOLL_PYTHON")
@@ -75,66 +74,51 @@ INITIAL = {
 
 
 def serve_and_read(tmp_path, model, data, name):
-    with socket.socket() as reservation:
-        reservation.bind(("127.0.0.1", 0))
-        port = reservation.getsockname()[1]
     env = {**os.environ, "PYTHONPATH": str(ROOT)}
-    with (tmp_path / f"{name}.log").open("w+") as log:
-        server = subprocess.Popen(
+    server, port = serve(
+        lambda port: [
+            sys.executable,
+            "-m",
+            "modsim",
+            "--config",
+            str(model),
+            "--data",
+            str(data),
+            "--bind",
+            "127.0.0.1",
+            "--port",
+            str(port),
+        ],
+        tmp_path / f"{name}.log",
+        timeout=30,
+        cwd=tmp_path,
+        env=env,
+    )
+    try:
+        snapshot = tmp_path / f"{name}.snapshot.json"
+        subprocess.run(
             [
-                sys.executable,
+                MODPOLL,
                 "-m",
-                "modsim",
+                "modpoll",
                 "--config",
                 str(model),
-                "--data",
-                str(data),
-                "--bind",
+                "--tcp",
                 "127.0.0.1",
-                "--port",
+                "--tcp-port",
                 str(port),
+                "--once",
+                "--export",
+                str(snapshot),
             ],
-            cwd=tmp_path,
-            env=env,
-            stdout=log,
-            stderr=log,
+            check=True,
+            capture_output=True,
+            timeout=60,
         )
-        try:
-            deadline = time.monotonic() + 30
-            while True:
-                if server.poll() is not None:
-                    log.seek(0)
-                    raise AssertionError(log.read())
-                try:
-                    socket.create_connection(("127.0.0.1", port), timeout=0.2).close()
-                    break
-                except OSError:
-                    assert time.monotonic() < deadline, "modsim did not start"
-                    time.sleep(0.1)
-            snapshot = tmp_path / f"{name}.snapshot.json"
-            subprocess.run(
-                [
-                    MODPOLL,
-                    "-m",
-                    "modpoll",
-                    "--config",
-                    str(model),
-                    "--tcp",
-                    "127.0.0.1",
-                    "--tcp-port",
-                    str(port),
-                    "--once",
-                    "--export",
-                    str(snapshot),
-                ],
-                check=True,
-                capture_output=True,
-                timeout=60,
-            )
-            return snapshot
-        finally:
-            server.terminate()
-            server.wait(timeout=10)
+        return snapshot
+    finally:
+        server.terminate()
+        server.wait(timeout=10)
 
 
 def test_exported_snapshot_replays_unchanged(tmp_path):

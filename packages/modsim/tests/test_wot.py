@@ -4,11 +4,10 @@ import json
 import os
 from pathlib import Path
 import socket
-import subprocess
 import sys
-import time
 
 import pytest
+from ports import serve
 from pymodbus.client import ModbusTcpClient
 
 pytest.importorskip(
@@ -71,15 +70,12 @@ def server(tmp_path):
     def start(document, *arguments):
         source = tmp_path / f"model-{len(running)}.json"
         source.write_text(json.dumps(document))
-        with socket.socket() as reservation:
-            reservation.bind(("127.0.0.1", 0))
-            port = reservation.getsockname()[1]
         env = dict(
             os.environ,
             PYTHONPATH=str(ROOT) + os.pathsep + os.environ.get("PYTHONPATH", ""),
         )
-        process = subprocess.Popen(
-            [
+        process, port = serve(
+            lambda port: [
                 sys.executable,
                 "-m",
                 "modsim",
@@ -95,22 +91,14 @@ def server(tmp_path):
                 "error",
                 *arguments,
             ],
+            tmp_path / f"model-{len(running)}.log",
+            timeout=8,
             cwd=ROOT,
             env=env,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.PIPE,
         )
         client = ModbusTcpClient("127.0.0.1", port=port, timeout=0.5, retries=0)
         running.append((process, client, port))
-        deadline = time.monotonic() + 8
-        while time.monotonic() < deadline:
-            if process.poll() is not None:
-                pytest.fail(process.stderr.read().decode())
-            if client.connect():
-                break
-            time.sleep(0.05)
-        else:
-            pytest.fail("configured device did not start")
+        assert client.connect()
         return client
 
     yield start
@@ -118,7 +106,6 @@ def server(tmp_path):
         client.close()
         process.terminate()
         process.wait(timeout=5)
-        process.stderr.close()
         assert process.returncode == 0
         with socket.socket() as check:
             # Match server reuse semantics: TIME_WAIT is not a live listener.

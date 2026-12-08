@@ -4,6 +4,7 @@ import asyncio
 import json
 import os
 from pathlib import Path
+import re
 import socket
 import subprocess
 import sys
@@ -12,6 +13,7 @@ import uuid
 import pytest
 import yaml
 from modpoll_wot import parse_model, validate_standard
+from ports import accepts, on_free_port, os_assigned_port, raise_if_taken, serve
 from pymodbus.client import ModbusTcpClient
 
 from modsim.management import RuntimeManager
@@ -29,9 +31,7 @@ def fixture(tmp_path):
     (tmp_path / "data.json").write_text(
         json.dumps({"version": "1", "initial": {"AO0_RAW": 12}})
     )
-    with socket.socket() as reservation:
-        reservation.bind(("127.0.0.1", 0))
-        port = reservation.getsockname()[1]
+    port = os_assigned_port()
     spec = {
         "version": 2,
         "name": "test-" + uuid.uuid4().hex[:16],
@@ -72,6 +72,46 @@ def cli(path, *args, check=True):
     if check:
         assert result.returncode == 0, result.stderr + result.stdout
     return result
+
+
+def use_port(path, spec, port):
+    """Write ``port`` to the deployment file; the next ``up`` listens on it."""
+    spec["server"]["port"] = port
+    write(path, spec)
+
+
+def up_detached(path, spec):
+    """Run ``up -d`` on an assigned port, again on a new one when it was taken."""
+
+    def start(port):
+        use_port(path, spec, port)
+        result = cli(path, "up", "-d", check=False)
+        if result.returncode:
+            log = re.search(r"inspect (\S+\.log)", result.stderr)
+            raise_if_taken(Path(log[1]).read_text() if log else result.stderr)
+            pytest.fail(result.stderr + result.stdout)
+        return port
+
+    return on_free_port(start)
+
+
+def up_foreground(path, spec, log_path):
+    """Run ``up`` in the foreground on an assigned port until it serves."""
+
+    def command(port):
+        use_port(path, spec, port)
+        return [sys.executable, "-m", "modsim", "up"]
+
+    def ready(port):
+        return json.loads(cli(path, "ps").stdout)["running"] and accepts(port)
+
+    return serve(
+        command,
+        log_path,
+        ready=ready,
+        cwd=path.parent,
+        env={**os.environ, "PYTHONPATH": str(ROOT)},
+    )
 
 
 def test_yaml_rejects_duplicates_aliases_nonfinite_and_deep_input(tmp_path):
@@ -206,10 +246,10 @@ def test_dry_run_never_executes_scripts_and_failures_preserve_live_state(tmp_pat
 
 @pytest.mark.integration
 def test_cli_live_add_remove_replace_export_reset_and_rollback(tmp_path):
-    path, spec, port = fixture(tmp_path)
+    path, spec, _ = fixture(tmp_path)
+    port = up_detached(path, spec)
     client = ModbusTcpClient("127.0.0.1", port=port, timeout=1, retries=0)
     try:
-        cli(path, "up", "-d")
         first_pid = json.loads(cli(path, "ps").stdout)["pid"]
         assert client.connect()
         assert not client.write_register(10, 99, device_id=1).isError()
@@ -354,32 +394,11 @@ def test_export_does_not_require_data_files(tmp_path):
 
 @pytest.mark.integration
 def test_default_file_foreground_signal_cleanup(tmp_path):
-    import time
-
-    path, spec, port = fixture(tmp_path)
-    with (tmp_path / "foreground.log").open("w+") as log:
-        process = subprocess.Popen(
-            [sys.executable, "-m", "modsim", "up"],
-            cwd=tmp_path,
-            env={**os.environ, "PYTHONPATH": str(ROOT)},
-            stdout=log,
-            stderr=log,
-        )
-        try:
-            deadline = time.monotonic() + 10
-            while True:
-                if process.poll() is not None:
-                    log.seek(0)
-                    pytest.fail(log.read())
-                status = json.loads(cli(path, "ps").stdout)
-                if status["running"]:
-                    break
-                assert time.monotonic() < deadline
-                time.sleep(0.05)
-        finally:
-            process.terminate()
-            process.wait(timeout=10)
-        assert process.returncode == 0
+    path, spec, _ = fixture(tmp_path)
+    process, port = up_foreground(path, spec, tmp_path / "foreground.log")
+    process.terminate()
+    process.wait(timeout=10)
+    assert process.returncode == 0
     assert json.loads(cli(path, "ps").stdout)["running"] is False
     with socket.socket() as check:
         # Match server reuse semantics: TIME_WAIT is not a live listener.
@@ -392,8 +411,8 @@ def test_attached_up_and_follow_logs_detach_without_stopping(tmp_path):
     import signal
     import time
 
-    path, _, _ = fixture(tmp_path)
-    cli(path, "up", "-d")
+    path, spec, _ = fixture(tmp_path)
+    up_detached(path, spec)
     env = {**os.environ, "PYTHONPATH": str(ROOT)}
     try:
         for command in (["up"], ["logs", "-f"], ["logs", "--follow"]):
@@ -456,18 +475,8 @@ def test_idle_management_connection_does_not_block_other_commands(tmp_path):
     from modsim.management import paths
 
     path, spec, _ = fixture(tmp_path)
-    process = subprocess.Popen(
-        [sys.executable, "-m", "modsim", "up"],
-        cwd=tmp_path,
-        env={**os.environ, "PYTHONPATH": str(ROOT)},
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
-    )
+    process, _ = up_foreground(path, spec, tmp_path / "foreground.log")
     try:
-        deadline = time.monotonic() + 10
-        while not json.loads(cli(path, "ps").stdout)["running"]:
-            assert time.monotonic() < deadline and process.poll() is None
-            time.sleep(0.05)
         with socket.socket(socket.AF_UNIX) as idle:
             idle.connect(str(paths(spec["name"])[0]))
             started = time.monotonic()

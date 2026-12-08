@@ -3,37 +3,30 @@ import socket
 import signal
 import subprocess
 import sys
-import time
 
 import modsim
+from ports import os_assigned_port, serve
 import pytest
 from pymodbus.client import ModbusTcpClient
 
 
 @pytest.fixture
-def local_tcp_client():
-    reservation = socket.socket()
-    reservation.bind(("127.0.0.1", 0))
-    port = reservation.getsockname()[1]
-    reservation.close()
-
-    server = subprocess.Popen(
-        [sys.executable, "-m", "modsim", "--port", str(port), "--log", "error"],
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
+def local_tcp_client(tmp_path):
+    server, port = serve(
+        lambda port: [
+            sys.executable,
+            "-m",
+            "modsim",
+            "--port",
+            str(port),
+            "--log",
+            "error",
+        ],
+        tmp_path / "server.log",
     )
     client = ModbusTcpClient("127.0.0.1", port=port, timeout=0.5)
     try:
-        deadline = time.monotonic() + 10
-        while time.monotonic() < deadline:
-            if server.poll() is not None:
-                pytest.fail(f"modsim server exited during startup: {server.returncode}")
-            if client.connect():
-                break
-            time.sleep(0.05)
-        else:
-            pytest.fail("modsim server did not accept a local TCP connection")
-
+        assert client.connect()
         yield client
     finally:
         client.close()
@@ -46,6 +39,8 @@ def local_tcp_client():
 
     assert server.returncode == 0
     with socket.socket() as probe:
+        # Match server reuse semantics: TIME_WAIT is not a live listener.
+        probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         probe.bind(("127.0.0.1", port))
 
 
@@ -162,30 +157,25 @@ def test_unsupported_cli_options_fail_cleanly(arguments):
 
 @pytest.mark.integration
 @pytest.mark.parametrize("sig", [signal.SIGINT, signal.SIGTERM])
-def test_signal_shutdown_releases_tcp_port(sig):
-    with socket.socket() as reservation:
-        reservation.bind(("127.0.0.1", 0))
-        port = reservation.getsockname()[1]
-    process = subprocess.Popen(
-        [sys.executable, "-m", "modsim", "--port", str(port), "--log", "error"],
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
+def test_signal_shutdown_releases_tcp_port(sig, tmp_path):
+    process, port = serve(
+        lambda port: [
+            sys.executable,
+            "-m",
+            "modsim",
+            "--port",
+            str(port),
+            "--log",
+            "error",
+        ],
+        tmp_path / "server.log",
     )
     try:
-        deadline = time.monotonic() + 10
-        while time.monotonic() < deadline:
-            if process.poll() is not None:
-                pytest.fail("server exited during startup")
-            try:
-                with socket.create_connection(("127.0.0.1", port), timeout=0.2):
-                    break
-            except OSError:
-                time.sleep(0.05)
-        else:
-            pytest.fail("server did not start")
         process.send_signal(sig)
         assert process.wait(timeout=5) == 0
         with socket.socket() as probe:
+            # Match server reuse semantics: TIME_WAIT is not a live listener.
+            probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
             probe.bind(("127.0.0.1", port))
     finally:
         if process.poll() is None:
@@ -210,14 +200,24 @@ def test_occupied_tcp_port_fails_promptly():
 
 
 @pytest.mark.integration
-def test_local_udp_server_and_shutdown():
+def test_local_udp_server_and_shutdown(tmp_path):
     from pymodbus.client import ModbusUdpClient
 
-    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as reservation:
-        reservation.bind(("127.0.0.1", 0))
-        port = reservation.getsockname()[1]
-    process = subprocess.Popen(
-        [
+    clients = {}
+
+    def reads(port):
+        if port not in clients:
+            clients[port] = ModbusUdpClient(
+                "127.0.0.1", port=port, timeout=0.2, retries=0
+            )
+        try:
+            result = clients[port].read_holding_registers(40000, count=2, device_id=1)
+        except Exception:
+            return False
+        return bool(result) and not result.isError()
+
+    process, port = serve(
+        lambda port: [
             sys.executable,
             "-m",
             "modsim",
@@ -228,23 +228,13 @@ def test_local_udp_server_and_shutdown():
             "--log",
             "error",
         ],
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
+        tmp_path / "server.log",
+        ready=reads,
+        kind=socket.SOCK_DGRAM,
     )
-    client = ModbusUdpClient("127.0.0.1", port=port, timeout=0.2, retries=0)
+    client = clients[port]
     try:
-        deadline = time.monotonic() + 10
-        result = None
-        while time.monotonic() < deadline:
-            if process.poll() is not None:
-                pytest.fail("UDP server exited during startup")
-            try:
-                result = client.read_holding_registers(40000, count=2, device_id=1)
-                if result and not result.isError():
-                    break
-            except Exception:
-                pass
-            time.sleep(0.05)
+        result = client.read_holding_registers(40000, count=2, device_id=1)
         assert result and not result.isError()
         assert result.registers == [1, 2]
         process.terminate()
@@ -252,7 +242,8 @@ def test_local_udp_server_and_shutdown():
         with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
             probe.bind(("127.0.0.1", port))
     finally:
-        client.close()
+        for each in clients.values():
+            each.close()
         if process.poll() is None:
             process.kill()
             process.wait(timeout=5)
@@ -317,13 +308,10 @@ def test_local_tls_server_with_ephemeral_certificate(tmp_path):
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
     )
-    with socket.socket() as reservation:
-        reservation.bind(("127.0.0.1", 0))
-        port = reservation.getsockname()[1]
     env = os.environ.copy()
     env["PYTHONPATH"] = str(__import__("pathlib").Path(__file__).resolve().parents[1])
-    process = subprocess.Popen(
-        [
+    process, port = serve(
+        lambda port: [
             sys.executable,
             "-m",
             "modsim",
@@ -334,27 +322,13 @@ def test_local_tls_server_with_ephemeral_certificate(tmp_path):
             "--log",
             "error",
         ],
+        tmp_path / "server.log",
         cwd=tmp_path,
         env=env,
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.PIPE,
-        text=True,
     )
     context = ssl.create_default_context(cafile=str(cert))
     try:
-        deadline = time.monotonic() + 10
-        while True:
-            if process.poll() is not None:
-                pytest.fail(
-                    "TLS server exited during startup: " + process.stderr.read()
-                )
-            try:
-                raw = socket.create_connection(("127.0.0.1", port), timeout=0.5)
-                break
-            except OSError:
-                if time.monotonic() >= deadline:
-                    pytest.fail("TLS server did not start")
-                time.sleep(0.05)
+        raw = socket.create_connection(("127.0.0.1", port), timeout=0.5)
         with context.wrap_socket(raw, server_hostname="localhost") as client:
             client.settimeout(2)
             # Send Modbus TCP message with MBAP header
@@ -448,9 +422,7 @@ def test_privileged_port_without_rights_fails_with_hint():
 
 
 def test_tls_without_certificates_explains_what_is_missing(tmp_path):
-    with socket.socket() as reservation:
-        reservation.bind(("127.0.0.1", 0))
-        port = reservation.getsockname()[1]
+    port = os_assigned_port()
     source = os.path.dirname(os.path.dirname(modsim.__file__))
     result = subprocess.run(
         [sys.executable, "-m", "modsim", "--comm", "tls", "--port", str(port)],
