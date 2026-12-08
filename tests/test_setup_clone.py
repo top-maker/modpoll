@@ -35,6 +35,8 @@ if tool == "uv" and "--check" in args:
     sys.exit(int(os.environ.get("FAKE_UV_CHECK", "0")))
 if tool == "mise":
     print("fake-mise-progress")
+    for n in range(int(os.environ.get("FAKE_MISE_LINES", "0"))):
+        print(f"fake-mise-line-{{n}}")
     if int(os.environ.get("FAKE_MISE_EXIT", "0")):
         print("fake-mise-error", file=sys.stderr)
     sys.exit(int(os.environ.get("FAKE_MISE_EXIT", "0")))
@@ -138,6 +140,84 @@ class SetupCloneTest(unittest.TestCase):
         # that was written before the script read it, so a status line may follow its prompt.
         return proc.returncode, b"".join(chunks).decode(errors="replace").replace("\r\n", "\n")
 
+    def run_summary(self, *, terminal_answers=None, extra_env=None):
+        """Run the script with WS_SETUP_SUMMARY=1; return (exit code, stdout, stderr).
+
+        With `terminal_answers` stdin is a pseudo-terminal; stdout and stderr are always captured apart.
+        """
+        env = {**self.env, "WS_SETUP_SUMMARY": "1", **(extra_env or {})}
+        if terminal_answers is None:
+            proc = subprocess.run(
+                [sys.executable, str(SCRIPT)], cwd=self.repo, env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True
+            )
+            return proc.returncode, proc.stdout, proc.stderr
+        master, slave = pty.openpty()
+        popen = subprocess.Popen(
+            [sys.executable, str(SCRIPT)],
+            cwd=self.repo,
+            env=env,
+            stdin=slave,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            close_fds=True,
+        )
+        os.close(slave)
+        os.write(master, terminal_answers.encode())
+        out, err = popen.communicate()
+        os.close(master)
+        return popen.returncode, out, err
+
+    def test_summary_mode_prints_one_line_when_everything_is_ready(self):
+        self.install_hook()
+
+        code, out, err = self.run_summary(terminal_answers="n\nn\n")
+
+        self.assertEqual(code, 0, out + err)
+        self.assertEqual(out, "ready 2\n")
+        self.assertEqual(err, "")
+        self.assertEqual([c for c in self.calls() if c["tool"] == "mise"], [])
+
+    def test_summary_mode_asks_confirmed_steps_on_stderr_naming_the_repository(self):
+        self.git(self.repo, "config", "core.hooksPath", ".husky")
+
+        code, out, err = self.run_summary(terminal_answers="n\n")
+
+        self.assertEqual(code, 0, out + err)
+        self.assertEqual(err, "main: Replace core.hooksPath '.husky' with .githooks to enable the git hooks? [Y/n] ")
+        self.assertEqual(out, "ready 1, skipped 1\n")
+        self.assertEqual(self.hooks_path(), ".husky")
+
+    def test_summary_mode_runs_low_risk_steps_without_asking(self):
+        code, out, err = self.run_summary(terminal_answers="n\nn\n", extra_env={"FAKE_UV_CHECK": "1"})
+
+        self.assertEqual(code, 0, out + err)
+        self.assertEqual(out, "done 2\n")
+        self.assertEqual(err, "")
+        self.assertEqual(self.hooks_path(), ".githooks")
+
+    def test_summary_mode_shows_the_last_20_lines_of_a_failed_command_then_the_summary(self):
+        code, out, err = self.run_summary(
+            terminal_answers="",
+            extra_env={"FAKE_UV_CHECK": "1", "FAKE_MISE_EXIT": "1", "FAKE_MISE_LINES": "30"},
+        )
+
+        self.assertNotEqual(code, 0)
+        self.assertEqual(err, "")
+        expected = [f"fake-mise-line-{n}" for n in range(11, 30)] + ["fake-mise-error", "done 1, missing: deps (failed)"]
+        self.assertEqual(out.split("\n")[:-1], expected)
+
+    def test_summary_mode_without_a_terminal_writes_nothing_and_names_the_missing_steps(self):
+        before = self.snapshot()
+
+        code, out, err = self.run_summary(extra_env={"FAKE_UV_CHECK": "1"})
+
+        self.assertNotEqual(code, 0)
+        self.assertEqual(out, "missing: deps, hooks\n")
+        self.assertEqual(err, "")
+        self.assertEqual(self.snapshot(), before)
+        self.assertEqual([c for c in self.calls() if "--check" not in c["args"]], [])
+
     def test_without_a_terminal_it_reports_and_writes_nothing_when_missing(self):
         before = self.snapshot()
 
@@ -153,6 +233,7 @@ class SetupCloneTest(unittest.TestCase):
         self.assertTrue(self.calls())
         for call in self.calls():
             self.assertIn("--check", call["args"], "only the read-only uv check may run without a terminal")
+            self.assertIn("--offline", call["args"], "the check does not use the network")
 
     def test_without_a_terminal_it_exits_zero_when_everything_is_ready(self):
         self.install_hook()
@@ -175,27 +256,28 @@ class SetupCloneTest(unittest.TestCase):
         self.assertEqual(output.split("\n")[0], "== main: setup ==", "a linked worktree reports its main checkout's name")
         self.assertIn(".env.worktree is missing in this linked worktree", output)
 
-    def test_in_a_terminal_each_step_is_asked_and_declined_steps_only_skip_themselves(self):
-        code, output = self.run_script(terminal_answers="n\ny\n", extra_env={"FAKE_UV_CHECK": "1"})
+    def test_in_a_terminal_low_risk_steps_run_without_asking(self):
+        # Each answer would decline a question, so a step that asked would be skipped.
+        code, output = self.run_script(terminal_answers="n\nn\n", extra_env={"FAKE_UV_CHECK": "1"})
 
         self.assertEqual(code, 0, output)
-        self.assertLess(output.index("Install dependencies? [Y/n]"), output.index("Enable the git hooks in .githooks (git config core.hooksPath .githooks)? [Y/n]"))
-        self.assertIn("  skipped  install dependencies (declined)\n", output)
-        self.assertIn("  done     enable the git hooks in .githooks: core.hooksPath is .githooks\n", output)
-        self.assertIn("main: done 1, skipped 1, missing 0, failed 0", output)
-        self.assertEqual(self.hooks_path(), ".githooks")
-        writes = [c for c in self.calls() if "--check" not in c["args"]]
-        self.assertEqual(writes, [], "declined deps must not run mise")
-
-    def test_enter_accepts_each_step_and_successful_command_output_is_not_shown(self):
-        code, output = self.run_script(terminal_answers="\n\n", extra_env={"FAKE_UV_CHECK": "1"})
-
-        self.assertEqual(code, 0, output)
+        self.assertNotIn("[Y/n]", output)
         self.assertIn("  done     install dependencies: environment in sync with uv.lock\n", output)
         self.assertIn("  done     enable the git hooks in .githooks: core.hooksPath is .githooks\n", output)
         self.assertIn("main: done 2, skipped 0, missing 0, failed 0", output)
-        self.assertNotIn("fake-mise-progress", output)
+        self.assertNotIn("fake-mise-progress", output, "a successful command's output is not shown")
         self.assertEqual(self.hooks_path(), ".githooks")
+
+    def test_in_a_terminal_ready_steps_are_present_and_deps_does_not_run(self):
+        self.install_hook()
+
+        code, output = self.run_script(terminal_answers="n\nn\n")
+
+        self.assertEqual(code, 0, output)
+        self.assertNotIn("[Y/n]", output)
+        self.assertIn("  present  install dependencies: environment in sync with uv.lock\n", output)
+        self.assertIn("  present  enable the git hooks in .githooks: core.hooksPath is .githooks\n", output)
+        self.assertEqual([c for c in self.calls() if c["tool"] == "mise"], [])
 
     def test_a_failed_step_does_not_stop_the_others_and_fails_the_run(self):
         code, output = self.run_script(
@@ -218,6 +300,13 @@ class SetupCloneTest(unittest.TestCase):
         self.assertIn("  missing  enable the git hooks in .githooks: core.hooksPath is '.husky', not .githooks\n", output)
         self.assertEqual(self.hooks_path(), ".husky")
 
+        code, output = self.run_script(terminal_answers="n\n")
+
+        self.assertEqual(code, 0, output)
+        self.assertIn("Replace core.hooksPath '.husky' with .githooks to enable the git hooks? [Y/n]", output)
+        self.assertIn("  skipped  enable the git hooks in .githooks (declined)\n", output)
+        self.assertEqual(self.hooks_path(), ".husky")
+
         code, output = self.run_script(terminal_answers="\n")
 
         self.assertEqual(code, 0, output)
@@ -232,13 +321,12 @@ class SetupCloneTest(unittest.TestCase):
 
 
 class ClassificationTest(unittest.TestCase):
-    def step(self, ready, apply_ok=True):
+    def step(self, ready, apply_ok=True, confirm="Run demo"):
         return setup_clone.Step(
             name="demo",
             title="demo step",
-            question="Run demo",
             done="demo done",
-            check=lambda: setup_clone.Check(ready, "detail"),
+            check=lambda: setup_clone.Check(ready, "detail", confirm),
             apply=lambda: setup_clone.Applied(apply_ok, "" if apply_ok else "exited with status 1", ""),
         )
 
@@ -258,6 +346,14 @@ class ClassificationTest(unittest.TestCase):
         outcome = self.run_quietly(self.step(ready=False), None)
 
         self.assertEqual(outcome.status, setup_clone.MISSING)
+
+    def test_low_risk_step_runs_without_asking(self):
+        asked = []
+
+        outcome = self.run_quietly(self.step(ready=False, confirm=None), lambda q: asked.append(q) or False)
+
+        self.assertEqual(outcome.status, setup_clone.DONE)
+        self.assertEqual(asked, [])
 
     def test_declined_step_is_skipped(self):
         outcome = self.run_quietly(self.step(ready=False), lambda q: False)

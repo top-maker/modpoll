@@ -15,7 +15,7 @@ python scripts/worktree_env.py
 """
 
 [tasks.setup]
-description = "Initialize this clone once in a terminal: confirm deps and enabling the git hooks in .githooks, then summarize (only reports without a terminal)"
+description = "Initialize this clone once in a terminal: run deps and enable the git hooks in .githooks when not ready, then summarize (only reports without a terminal)"
 quiet = true
 raw = true
 run = "python scripts/setup_clone.py"

@@ -25,7 +25,8 @@ mise run deps
 mise run check
 ```
 
-Run `mise run setup` once to enable the git hooks in `.githooks` (the commit hook runs `mise run check`). `mise run
+Run `mise run setup` once to install out-of-date dependencies and enable the git hooks in `.githooks` without
+asking (the commit hook runs `mise run check`); running it again skips what is ready. `mise run
 check` is the fast core gate (offline, within a minute); `mise run check:full` is the release gate that pull
 requests to `main` run, adding the full tests, history secret scan, commit subjects, builds, Python matrices,
 interop, integration and documentation (it needs the network, Docker and npm). `mise run test` runs every test
