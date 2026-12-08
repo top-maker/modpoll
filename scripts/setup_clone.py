@@ -17,9 +17,11 @@ step fails (its last 20 lines). A declined or failed step affects only itself.
 
 With WS_SETUP_SUMMARY=1 (set by a caller that initializes several repositories) no per-step
 progress is printed: a question goes to stderr naming the repository, and stdout holds only a
-failed command's output tail and one final line of the non-zero ready, done and skipped counts
-followed by the missing steps, a failed one marked as such: `ready 1, done 1` or
-`done 1, missing: deps (failed)`.
+failed command's output tail and one final line of the non-zero ready, done, skipped and missing
+counts followed by the missing steps, a failed one counted as missing and marked as such:
+`ready 1, done 1` or `done 1, missing 1, missing: deps (failed)` (`nothing to do` when every count
+is zero). Without WS_SETUP_SUMMARY the closing line is the same, prefixed with the repository name.
+A declined (skipped) step does not fail the run.
 
 Without a terminal on stdin nothing is written: the script only reports, and exits non-zero
 when a step is missing. `mise trust` is left to the caller, and no secret value is printed.
@@ -115,8 +117,10 @@ def run_command(cmd: list[str]) -> Applied:
 
 
 def deps_check() -> Check:
+    # A read-only check: a mise shim must not install a missing uv here.
+    env = {**os.environ, "MISE_AUTO_INSTALL": "false"}
     try:
-        result = subprocess.run([*DEPS_SYNC, "--check", "--offline"], capture_output=True, text=True)
+        result = subprocess.run([*DEPS_SYNC, "--check", "--offline"], env=env, capture_output=True, text=True)
     except OSError as error:
         # Up to date cannot be judged, so deps (idempotent) runs.
         return Check(False, f"cannot run uv: {error}")
@@ -187,11 +191,12 @@ def tail_lines(output: str) -> list[str]:
     return output.split("\n")[-TAIL_LINES:] if output else []
 
 
-def run_step(step: Step, ask: Optional[Callable[[str], bool]], report: Report = Report()) -> Outcome:
+def run_step(step: Step, ask: Optional[Callable[[str], bool]], report: Optional[Report] = None) -> Outcome:
     """Apply the step only if it is not ready and may be applied; confirm it first unless it is low-risk.
 
     `ask` is None without a terminal: the step is then only reported.
     """
+    report = report or Report()
     check = step.check()
     if check.ready:
         report.line(PRESENT, f"{step.title}: {check.detail}")
@@ -212,29 +217,31 @@ def run_step(step: Step, ask: Optional[Callable[[str], bool]], report: Report = 
 
 
 def summary_line(outcomes: list[Outcome]) -> str:
-    """`ready N, done N, skipped N` (non-zero counts only), then `missing:` and the names of the missing
-    steps, a failed one marked `<name> (failed)`."""
+    """`ready N, done N, skipped N, missing N` (non-zero counts only, a failed step counted as missing),
+    then `missing:` and the names of the missing steps, a failed one marked `<name> (failed)`;
+    `nothing to do` when every count is zero."""
     parts = [
         f"{label} {count}"
-        for label, status in (("ready", PRESENT), ("done", DONE), ("skipped", SKIPPED))
-        if (count := sum(o.status == status for o in outcomes))
+        for label, statuses in (("ready", (PRESENT,)), ("done", (DONE,)), ("skipped", (SKIPPED,)), ("missing", (MISSING, FAILED)))
+        if (count := sum(o.status in statuses for o in outcomes))
     ]
     missing = [f"{o.name} (failed)" if o.status == FAILED else o.name for o in outcomes if o.status in (MISSING, FAILED)]
     if missing:
         parts.append(f"missing: {', '.join(missing)}")
-    return ", ".join(parts)
+    return ", ".join(parts) or "nothing to do"
 
 
 def summarize(name: str, outcomes: list[Outcome], summary: bool = False) -> int:
+    """Print the summary line (prefixed with the repository name outside summary mode); non-zero when a
+    step is missing or failed. A declined (skipped) step does not fail the run."""
+    unmet = [o for o in outcomes if o.status in (MISSING, FAILED)]
     if summary:
         print(summary_line(outcomes))
-        return 1 if any(o.status in (MISSING, FAILED) for o in outcomes) else 0
-    counts = {status: sum(o.status == status for o in outcomes) for status in (DONE, SKIPPED, MISSING, FAILED)}
-    print(f"{name}: done {counts[DONE]}, skipped {counts[SKIPPED]}, missing {counts[MISSING]}, failed {counts[FAILED]}")
-    for outcome in outcomes:
-        if outcome.status in (MISSING, FAILED):
-            Report().line(outcome.status, f"{outcome.title}: {outcome.detail}")
-    return 1 if counts[MISSING] or counts[FAILED] else 0
+        return 1 if unmet else 0
+    print(f"{name}: {summary_line(outcomes)}")
+    for outcome in unmet:
+        Report().line(outcome.status, f"{outcome.title}: {outcome.detail}")
+    return 1 if unmet else 0
 
 
 def main() -> int:

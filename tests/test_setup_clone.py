@@ -204,7 +204,7 @@ class SetupCloneTest(unittest.TestCase):
 
         self.assertNotEqual(code, 0)
         self.assertEqual(err, "")
-        expected = [f"fake-mise-line-{n}" for n in range(11, 30)] + ["fake-mise-error", "done 1, missing: deps (failed)"]
+        expected = [f"fake-mise-line-{n}" for n in range(11, 30)] + ["fake-mise-error", "done 1, missing 1, missing: deps (failed)"]
         self.assertEqual(out.split("\n")[:-1], expected)
 
     def test_summary_mode_without_a_terminal_writes_nothing_and_names_the_missing_steps(self):
@@ -213,7 +213,7 @@ class SetupCloneTest(unittest.TestCase):
         code, out, err = self.run_summary(extra_env={"FAKE_UV_CHECK": "1"})
 
         self.assertNotEqual(code, 0)
-        self.assertEqual(out, "missing: deps, hooks\n")
+        self.assertEqual(out, "missing 2, missing: deps, hooks\n")
         self.assertEqual(err, "")
         self.assertEqual(self.snapshot(), before)
         self.assertEqual([c for c in self.calls() if "--check" not in c["args"]], [])
@@ -228,7 +228,7 @@ class SetupCloneTest(unittest.TestCase):
         self.assertIn("  missing  install dependencies: virtual environment is not in sync with uv.lock\n", output)
         self.assertIn("  missing  enable the git hooks in .githooks: core.hooksPath is unset\n", output)
         self.assertIn("No terminal on stdin: checked only, nothing was written", output)
-        self.assertIn("main: done 0, skipped 0, missing 2, failed 0", output)
+        self.assertIn("main: missing 2, missing: deps, hooks", output)
         self.assertEqual(self.snapshot(), before)
         self.assertTrue(self.calls())
         for call in self.calls():
@@ -242,7 +242,7 @@ class SetupCloneTest(unittest.TestCase):
 
         self.assertEqual(code, 0)
         self.assertIn("  present  install dependencies: environment in sync with uv.lock\n", output)
-        self.assertIn("main: done 0, skipped 0, missing 0, failed 0", output)
+        self.assertIn("main: ready 2", output)
         self.assertEqual([c for c in self.calls() if "--check" not in c["args"]], [])
 
     def test_a_linked_worktree_without_env_file_is_not_ready(self):
@@ -264,7 +264,7 @@ class SetupCloneTest(unittest.TestCase):
         self.assertNotIn("[Y/n]", output)
         self.assertIn("  done     install dependencies: environment in sync with uv.lock\n", output)
         self.assertIn("  done     enable the git hooks in .githooks: core.hooksPath is .githooks\n", output)
-        self.assertIn("main: done 2, skipped 0, missing 0, failed 0", output)
+        self.assertIn("main: done 2", output)
         self.assertNotIn("fake-mise-progress", output, "a successful command's output is not shown")
         self.assertEqual(self.hooks_path(), ".githooks")
 
@@ -288,7 +288,7 @@ class SetupCloneTest(unittest.TestCase):
         self.assertIn("  failed   install dependencies: exited with status 1\n", output)
         self.assertIn("    fake-mise-error\n", output, "the failed command's output is shown, indented")
         self.assertIn("  done     enable the git hooks in .githooks: core.hooksPath is .githooks\n", output)
-        self.assertIn("main: done 1, skipped 0, missing 0, failed 1", output)
+        self.assertIn("main: done 1, missing 1, missing: deps (failed)", output)
         self.assertEqual(self.hooks_path(), ".githooks")
 
     def test_another_hooks_path_is_reported_and_replaced_only_when_confirmed(self):
@@ -378,6 +378,9 @@ class ClassificationTest(unittest.TestCase):
             self.assertEqual(setup_clone.summarize("demo", [outcome(setup_clone.DONE), outcome(setup_clone.SKIPPED)]), 0)
             self.assertEqual(setup_clone.summarize("demo", [outcome(setup_clone.DONE), outcome(setup_clone.MISSING)]), 1)
             self.assertEqual(setup_clone.summarize("demo", [outcome(setup_clone.DONE), outcome(setup_clone.FAILED)]), 1)
+
+    def test_summary_line_is_nothing_to_do_without_any_counted_step(self):
+        self.assertEqual(setup_clone.summary_line([]), "nothing to do")
 
 
 if __name__ == "__main__":
