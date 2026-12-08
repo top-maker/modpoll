@@ -4,4 +4,7 @@ if ! command -v mise >/dev/null 2>&1; then
   echo "pre-commit: mise not found; install mise to run the commit check (mise run check)" >&2
   exit 1
 fi
+# git exports GIT_DIR, GIT_INDEX_FILE and the like to hooks; git commands in the check's temporary
+# repositories would otherwise act on this repository.
+unset $(git rev-parse --local-env-vars)
 exec mise run check
