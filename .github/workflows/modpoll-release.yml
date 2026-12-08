@@ -1,11 +1,10 @@
 name: modpoll-release
-# Releases modpoll from a `modpoll-v<version>` tag. A push to v2 that changes this file only republishes the
-# image of the current version. Tags before TOOL-01 were `v<version>`; the scripts still take that form ($TAG).
+# Releases modpoll from a `modpoll-v<version>` tag, and from nothing else: changing this file publishes nothing.
+# Check a change to it with actionlint on the pull request. Tags before TOOL-01 were `v<version>`; the scripts
+# still take that form ($TAG).
 on:
   push:
     tags: ['modpoll-v2.*']
-    branches: [v2]
-    paths: ['.github/workflows/modpoll-release.yml']
 permissions:
   contents: read
 concurrency:
@@ -23,47 +22,35 @@ jobs:
       tag: ${{ steps.release.outputs.tag }}
       image-version: ${{ steps.release.outputs.image-version }}
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0
       - id: release
         run: |
-          if [ "$GITHUB_REF_TYPE" = tag ]; then
-            git_tag="$GITHUB_REF_NAME"
-          else
-            git_tag="modpoll-v$(python -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')"
-          fi
-          # Changing this file before the current version is tagged has nothing to republish yet.
-          if ! git rev-parse --verify --quiet "refs/tags/$git_tag^{commit}" >/dev/null; then
-            echo "::notice::$git_tag is not tagged yet; nothing to republish."
-            exit 0
-          fi
+          git_tag="$GITHUB_REF_NAME"
           git merge-base --is-ancestor "refs/tags/$git_tag^{commit}" origin/v2
           tag="${git_tag#modpoll-}"
           image_version="${tag#v}"
-          if [ "$GITHUB_REF_NAME" = v2 ]; then
-            image_version="$image_version-r1"
-          fi
-          echo "git-tag=$git_tag" >> "$GITHUB_OUTPUT"
-          echo "tag=$tag" >> "$GITHUB_OUTPUT"
-          echo "image-version=$image_version" >> "$GITHUB_OUTPUT"
+          {
+            echo "git-tag=$git_tag"
+            echo "tag=$tag"
+            echo "image-version=$image_version"
+          } >> "$GITHUB_OUTPUT"
   # The release gate: check:full on the release commit (.github/workflows/check.yml); the guard in publish
   # requires it to have succeeded (.github/scripts/release.py).
   gate:
     name: modpoll release gate
-    if: startsWith(github.ref, 'refs/tags/')
     uses: ./.github/workflows/check.yml
   publish:
     name: modpoll release publish
     needs: [candidate, gate]
-    if: startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-latest
     permissions:
       contents: write
       id-token: write
       checks: read
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: ${{ github.ref }}
           fetch-depth: 0
@@ -77,7 +64,7 @@ jobs:
         run: python "$GITHUB_WORKSPACE/.github/scripts/release.py" guard "$GIT_TAG"
       - name: Build portable distributions
         run: uv build --no-sources --out-dir dist
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: application-distributions
           path: packages/modpoll/dist/*
@@ -110,24 +97,14 @@ jobs:
   image:
     name: modpoll release image
     needs: [candidate, publish]
-    if: ${{ !cancelled() && needs.candidate.result == 'success' && needs.candidate.outputs.git-tag != '' && (needs.publish.result == 'success' || (github.ref_name == 'v2' && needs.publish.result == 'skipped')) }}
     runs-on: ubuntu-latest
     steps:
-      # Build the released source: a push to v2 that changes this file republishes the current
-      # version's image, and the branch head may already carry unreleased code.
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: ${{ needs.candidate.outputs.git-tag }}
-      # The release checks come from the workflow's own commit: a republish builds an older tag that may
-      # predate them.
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          ref: ${{ github.sha }}
-          path: .release-tools
-          sparse-checkout: .github/scripts
-      - uses: docker/setup-qemu-action@c7c53464625b32c7a7e944ae62b3e17d2b600130 # v3
-      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
-      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
+      - uses: docker/setup-qemu-action@c7c53464625b32c7a7e944ae62b3e17d2b600130 # v3.7.0
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
         with:
           registry: ${{ vars.DOCKER_REGISTRY }}
           username: ${{ vars.DOCKER_USERNAME }}
@@ -140,7 +117,7 @@ jobs:
           GIT_TAG: ${{ needs.candidate.outputs.git-tag }}
           IMAGE_VERSION: ${{ needs.candidate.outputs.image-version }}
         run: |
-          python "$GITHUB_WORKSPACE/.release-tools/.github/scripts/release.py" version "$GIT_TAG" --root "$GITHUB_WORKSPACE"
+          python "$GITHUB_WORKSPACE/.github/scripts/release.py" version "$GIT_TAG" --root "$GITHUB_WORKSPACE"
           image="$REGISTRY/$OWNER/modpoll:$IMAGE_VERSION"
           # The image installs from the workspace lock, so it builds from the repository root.
           if docker buildx imagetools inspect "$image" >/dev/null 2>&1; then
@@ -153,7 +130,6 @@ jobs:
   docs:
     name: modpoll release docs
     needs: [candidate, publish]
-    if: ${{ !cancelled() && needs.candidate.result == 'success' && needs.candidate.outputs.git-tag != '' && (needs.publish.result == 'success' || (github.ref_name == 'v2' && needs.publish.result == 'skipped')) }}
     permissions:
       contents: write
     uses: ./.github/workflows/docs.yml
@@ -165,26 +141,19 @@ jobs:
     if: ${{ !cancelled() && needs.docs.result == 'success' && needs.image.result == 'success' }}
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: ${{ needs.candidate.outputs.git-tag }}
-      # The release checks come from the workflow's own commit: a republish builds an older tag that may
-      # predate them.
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          ref: ${{ github.sha }}
-          path: .release-tools
-          sparse-checkout: .github/scripts
-      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
         with:
           version: 0.11.19
           python-version: '3.12'
           enable-cache: true
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: 0b42099e8b22eaaa4788a9f91e8bf60b4870204c
           path: packages/modpoll/.interop/modpoll-1x
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           repository: top-maker/modsim
           ref: 92fe5d4c417b2691693feb2b6bd93fd1f54439fe
@@ -193,7 +162,7 @@ jobs:
         env:
           GIT_TAG: ${{ needs.candidate.outputs.git-tag }}
         run: |
-          python "$GITHUB_WORKSPACE/.release-tools/.github/scripts/release.py" download "$GIT_TAG" --directory "$RUNNER_TEMP/acceptance/distributions"
+          python "$GITHUB_WORKSPACE/.github/scripts/release.py" download "$GIT_TAG" --directory "$RUNNER_TEMP/acceptance/distributions"
           cp -r tests tools examples "$RUNNER_TEMP/acceptance/"
           uv venv "$RUNNER_TEMP/acceptance/.venv"
           uv pip install --python "$RUNNER_TEMP/acceptance/.venv/bin/python" "$RUNNER_TEMP"/acceptance/distributions/*.whl pytest pyserial==3.5
@@ -227,7 +196,7 @@ jobs:
       - name: Remove acceptance broker
         if: always()
         run: docker rm -f preview-acceptance || true
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
           name: published-acceptance

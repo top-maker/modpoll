@@ -37,7 +37,8 @@ port, and reads a round-trip matrix (data type × byte and word order × multipl
 modpoll, pymodbus and node-wot (`uv run pytest integration` after `mise run deps`; node-wot needs
 `npm ci --prefix packages/modpoll/tools/wot-interop`). A release is a tag named after the package,
 for example `modsim-v2.0.0a13`, which runs that package's release workflow: it runs `check:full` on the tagged
-commit and publishes only when that passes.
+commit and publishes only when that passes. Only a release tag publishes; pushing a change to a workflow file does
+not.
 
 `mise run check:history` is the full-history secret scan, part of `check:full`.
 
