@@ -25,8 +25,22 @@ defaults:
     working-directory: packages/modsim
 
 jobs:
+  # The release gate: check:full on the release commit (.github/workflows/check.yml); the guard in publish
+  # requires it to have succeeded (.github/scripts/release.py).
+  gate:
+    name: modsim release gate
+    if: github.event_name == 'push'
+    uses: ./.github/workflows/check.yml
+
+  # The installed-wheel acceptance on three operating systems, which check:full cannot run locally.
+  single-device:
+    name: modsim release single-device
+    if: github.event_name == 'push'
+    uses: ./.github/workflows/modsim-acceptance.yml
+
   publish:
     name: modsim release publish
+    needs: [gate, single-device]
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
     permissions:

@@ -1,21 +1,13 @@
 name: modsim acceptance
 
-# check:full components that the release guard requires on the release commit. Until v2 is merged into main they
-# run on pushes to v2; pull requests run the check workflow instead (AGENTS.md). single-device installs the
-# candidate on three operating systems and keeps its steps here; catalog-interop is `mise run
-# modsim:catalog-interop`.
+# The installed-wheel acceptance of modsim on three operating systems, the part of the release gate that cannot
+# run in a local mise task (AGENTS.md). It runs on pull requests to main next to check:full, and modsim's
+# release workflow calls it before publishing (.github/scripts/release.py).
 on:
-  push:
-    branches: [v2]
-    paths:
-      - packages/modsim/**
-      - packages/modpoll/**
-      - packages/modpoll-wot/**
-      - mise.toml
-      - pyproject.toml
-      - uv.lock
-      - .github/actions/**
-      - .github/workflows/modsim-acceptance.yml
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+  workflow_call:
   workflow_dispatch:
 
 permissions:
@@ -61,19 +53,3 @@ jobs:
           cd "$RUNNER_TEMP/cli-acceptance"
           "$MODSIM_INSTALLED_PYTHON" -c 'import modsim; assert "site-packages" in modsim.__file__, modsim.__file__'
           "$MODSIM_INSTALLED_PYTHON" -m pytest tests/test_catalog_platform.py -v
-  catalog-interop:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - uses: jdx/mise-action@5228313ee0372e111a38da051671ca30fc5a96db # v3.6.3
-        with:
-          version: '2026.10.1'
-      - run: mise run modsim:deps
-      - run: mise run modsim:catalog-interop
-        env:
-          MODSIM_CATALOG_INTEROP_REPORT: ${{ runner.temp }}/catalog-interop.json
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: catalog-interop
-          path: |
-            ${{ runner.temp }}/catalog-interop.json

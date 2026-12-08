@@ -72,8 +72,8 @@ description = "Run every test suite in full (repository tests and each package's
 run = "uv run --locked --no-sync python scripts/run_tests.py"
 
 # check is the fast core gate: offline after `mise run deps`, within a minute, run by .githooks/pre-commit and
-# before every merge into v2. check:full is the release gate: check plus everything CI runs. Until v2 is merged
-# into main, pushes to v2 run the check:full components as the CI jobs the release guard requires (AGENTS.md).
+# before every merge into v2. check:full is the release gate: check plus everything CI runs, on pull requests to
+# main and in each release workflow before publishing (AGENTS.md).
 [tasks.check]
 description = "Fast core gate (commit hook, before merging into v2): lockfile, lint and formatting, file hygiene, working-tree secret scan, Compose config and the core offline tests"
 depends = ["modpoll:check", "modsim:check", "wot:test"]

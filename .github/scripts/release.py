@@ -3,7 +3,7 @@
 Every command takes the release tag, `<package>-v<version>` (for example `modsim-v2.0.0a14`):
 
     release.py version TAG [--root DIR]   the tag matches the package metadata
-    release.py guard TAG                  version, commit on v2 and every required CI check succeeded
+    release.py guard TAG                  version, commit on v2 and the release gate succeeded on that commit
     release.py pypi TAG                   PyPI has no files for the version yet, or exactly these files
     release.py download TAG --directory DIR   wait for the published wheel and verify its digest
 
@@ -31,15 +31,22 @@ except ModuleNotFoundError:  # Python 3.10
 ROOT = Path(__file__).resolve().parents[2]
 PREVIEW = r"2\.[0-9]+\.[0-9]+(?:a|b|rc)[0-9]+"
 ANY = r"[0-9]+\.[0-9]+\.[0-9]+(?:(?:a|b|rc)[0-9]+)?"
-INTEGRATION = "integration conformance"
+
+
+# Each release workflow first runs its release gate, `<package> release gate`, which calls the check workflow:
+# `mise run check:full` on the release commit. GitHub names a called workflow's check runs
+# `<calling job> / <called job>`.
+def gate(package, *extra):
+    return frozenset({f"{package} release gate / check:full", *extra})
 
 
 @dataclass(frozen=True)
 class Package:
     directory: str
     versions: str
-    # The check runs that must have succeeded on the release commit, by name. Job names are unique
-    # across the repository's workflows; test_release.py proves each one is a job that exists.
+    # The check runs that must have succeeded on the release commit, by name: the release gate of the
+    # package's release workflow. Check names are unique across the repository's workflows;
+    # test_release.py proves each one is produced by that workflow and is needed by its publish job.
     checks: frozenset
     module: str | None = None
 
@@ -48,54 +55,21 @@ class Package:
 
 
 PACKAGES = {
-    "modpoll": Package(
-        "packages/modpoll",
-        PREVIEW,
-        frozenset(
-            {
-                "quality-check",
-                "tox (3.10)",
-                "tox (3.14)",
-                "docs",
-                "modsim-equivalence",
-                INTEGRATION,
-            }
-        ),
-    ),
+    "modpoll": Package("packages/modpoll", PREVIEW, gate("modpoll")),
     "modsim": Package(
         "packages/modsim",
         PREVIEW,
-        frozenset(
-            {
-                "modsim quality",
-                "docs",
-                "modsim tox (3.10)",
-                "modsim tox (3.14)",
-                "modpoll snapshot replay",
-                "catalog-interop",
-                "single-device (ubuntu-latest)",
-                "single-device (macos-latest)",
-                "single-device (windows-latest)",
-                INTEGRATION,
-            }
+        # The installed-wheel acceptance on three operating systems cannot run in a local mise task.
+        gate(
+            "modsim",
+            *(
+                f"modsim release single-device / single-device ({system})"
+                for system in ("ubuntu-latest", "macos-latest", "windows-latest")
+            ),
         ),
         module="modsim/__init__.py",
     ),
-    "modpoll-wot": Package(
-        "packages/modpoll-wot",
-        ANY,
-        frozenset(
-            {
-                "modpoll-wot test (3.10)",
-                "modpoll-wot test (3.14)",
-                "modpoll-wot package",
-                "consumer (modpoll)",
-                "consumer (modsim)",
-                "docs",
-                INTEGRATION,
-            }
-        ),
-    ),
+    "modpoll-wot": Package("packages/modpoll-wot", ANY, gate("modpoll-wot")),
 }
 
 

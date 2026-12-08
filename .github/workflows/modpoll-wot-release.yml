@@ -12,8 +12,15 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # The release gate: check:full on the release commit (.github/workflows/check.yml); the guard in publish
+  # requires it to have succeeded (.github/scripts/release.py).
+  gate:
+    name: modpoll-wot release gate
+    uses: ./.github/workflows/check.yml
+
   publish:
     name: modpoll-wot release publish
+    needs: gate
     runs-on: ubuntu-latest
     permissions:
       contents: write

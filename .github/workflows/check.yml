@@ -1,25 +1,25 @@
 name: check
-# The two check tiers (AGENTS.md): pushes and pull requests to v2 run the fast core gate `check`; pull requests
-# to main run the release gate `check:full`. Until v2 is merged into main, pushes to v2 also run the check:full
-# components as the per-package jobs the release guard requires (.github/scripts/release.py).
+# The two check tiers (AGENTS.md): pull requests to v2 run the fast core gate `check`; pull requests to main run
+# the release gate `check:full`. Pushes run no checks. Each release workflow calls this workflow as its release
+# gate, so `check:full` also runs on the release commit before anything is published (.github/scripts/release.py).
 
 on:
-  push:
-    branches: [v2]
   pull_request:
     branches: [v2, main]
     types: [opened, synchronize, reopened, ready_for_review]
+  workflow_call:
 
 permissions:
   contents: read
 
 concurrency:
   group: check-${{ github.ref }}
-  cancel-in-progress: true
+  # Only a newer push to the same pull request replaces a run; a release gate always runs to the end.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   check:
-    if: github.event_name == 'push' || github.base_ref == 'v2'
+    if: github.base_ref == 'v2'
     name: check
     runs-on: ubuntu-latest
     steps:
@@ -30,8 +30,9 @@ jobs:
       - run: mise run deps
       - run: mise run check
 
+  # A pull request to main, or a release gate (a called workflow has no base_ref).
   check-full:
-    if: github.base_ref == 'main'
+    if: github.base_ref != 'v2'
     name: check:full
     runs-on: ubuntu-latest
     steps:

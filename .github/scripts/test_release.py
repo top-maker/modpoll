@@ -5,6 +5,7 @@ import importlib.util
 import io
 import itertools
 from pathlib import Path
+import re
 import shutil
 import urllib.error
 
@@ -20,29 +21,47 @@ spec.loader.exec_module(release)
 WORKFLOWS = release.ROOT / ".github/workflows"
 
 
-def job_names():
-    """Every check name the repository's workflows produce, with matrix values expanded."""
-    names = []
-    for path in sorted(WORKFLOWS.glob("*.yml")):
-        for key, job in yaml.safe_load(path.read_text())["jobs"].items():
-            name = job.get("name", key)
-            matrix = job.get("strategy", {}).get("matrix", {})
-            rows = (
-                matrix.get("include")
-                or [
-                    dict(zip(matrix, values))
-                    for values in itertools.product(
-                        *(v for v in matrix.values() if isinstance(v, list))
-                    )
-                ]
-                or [{}]
+def expand(key, job):
+    """The names of one job, with matrix values expanded."""
+    name = job.get("name", key)
+    matrix = job.get("strategy", {}).get("matrix", {})
+    rows = (
+        matrix.get("include")
+        or [
+            dict(zip(matrix, values))
+            for values in itertools.product(
+                *(v for v in matrix.values() if isinstance(v, list))
             )
-            for row in rows:
-                expanded = name
-                for field, value in row.items():
-                    expanded = expanded.replace("${{ matrix.%s }}" % field, str(value))
-                names.append((expanded, path.name))
-    return names
+        ]
+        or [{}]
+    )
+    for row in rows:
+        expanded = name
+        for field, value in row.items():
+            expanded = expanded.replace("${{ matrix.%s }}" % field, str(value))
+        yield expanded
+
+
+def checks_of(path):
+    """(check name, job key) for every check run a workflow produces. A job that calls a workflow of this
+    repository produces that workflow's checks as `<job name> / <called job name>`."""
+    for key, job in yaml.safe_load(path.read_text())["jobs"].items():
+        for name in expand(key, job):
+            if job.get("uses", "").startswith("./.github/workflows/"):
+                called = release.ROOT / job["uses"]
+                for inner, _ in checks_of(called):
+                    yield f"{name} / {inner}", key
+            elif "uses" not in job:
+                yield name, key
+
+
+def job_names():
+    """Every check name the repository's workflows produce, with the workflow producing it."""
+    return [
+        (name, path.name)
+        for path in sorted(WORKFLOWS.glob("*.yml"))
+        for name, _ in checks_of(path)
+    ]
 
 
 def test_job_names_are_unique_across_workflows():
@@ -54,10 +73,25 @@ def test_job_names_are_unique_across_workflows():
 
 
 @pytest.mark.parametrize("package", sorted(release.PACKAGES))
-def test_every_required_check_is_a_job(package):
-    names = {name for name, _ in job_names()}
-    assert release.PACKAGES[package].checks <= names
-    assert "${{" not in " ".join(release.PACKAGES[package].checks)
+def test_the_release_runs_check_full_before_publishing(package):
+    # The guard requires the release gate of the package's own release workflow: check:full on the
+    # release commit, run by the release itself rather than by pushes to v2.
+    workflow = WORKFLOWS / f"{package}-release.yml"
+    produced = dict(checks_of(workflow))
+    checks = release.PACKAGES[package].checks
+    assert checks <= produced.keys()
+    assert f"{package} release gate / check:full" in checks
+    assert "${{" not in " ".join(checks)
+    needs = yaml.safe_load(workflow.read_text())["jobs"]["publish"]["needs"]
+    assert {produced[name] for name in checks} <= set(
+        [needs] if isinstance(needs, str) else needs
+    )
+
+
+def test_modsim_is_also_accepted_on_every_operating_system():
+    checks = release.PACKAGES["modsim"].checks
+    for system in ("ubuntu-latest", "macos-latest", "windows-latest"):
+        assert f"modsim release single-device / single-device ({system})" in checks
 
 
 def test_tags_name_their_package_and_a_version_it_releases():
@@ -107,24 +141,21 @@ def run(name, run_id, conclusion="success", sha="abc"):
 
 
 def test_every_required_check_must_have_succeeded_on_the_commit():
-    package = release.PACKAGES["modpoll-wot"]
-    passing = [run(name, index) for index, name in enumerate(sorted(package.checks))]
+    package = release.PACKAGES["modsim"]
+    names = sorted(package.checks)
+    passing = [run(name, index) for index, name in enumerate(names)]
     release.require_checks(package, passing, "abc")
-    with pytest.raises(ValueError, match="consumer \\(modsim\\)"):
-        release.require_checks(
-            package, [r for r in passing if r["name"] != "consumer (modsim)"], "abc"
-        )
+    with pytest.raises(ValueError, match=re.escape(names[0])):
+        release.require_checks(package, passing[1:], "abc")
     with pytest.raises(ValueError, match="lacks successful checks"):
         release.require_checks(package, passing, "other")
     # The newest run of a name decides: a later failure is not hidden by an earlier success,
     # and a later success after a failure is accepted.
-    with pytest.raises(ValueError, match="modpoll-wot package"):
-        release.require_checks(
-            package, passing + [run("modpoll-wot package", 99, "failure")], "abc"
-        )
+    with pytest.raises(ValueError, match=re.escape(names[0])):
+        release.require_checks(package, passing + [run(names[0], 99, "failure")], "abc")
     retried = passing[:-1] + [
-        run(passing[-1]["name"], 50, "failure"),
-        run(passing[-1]["name"], 51),
+        run(names[-1], 50, "failure"),
+        run(names[-1], 51),
     ]
     release.require_checks(package, retried, "abc")
 

@@ -7,8 +7,9 @@ It validates bundled WoT TD/TM 1.1 schemas and the Modpoll executable profile
 0.2; it is not a device execution service. Its CI runs this repository's test
 suite against each candidate wheel before release.
 
-1. On ``v2``, select a candidate whose exact commit passes quality, Python
-   3.10/3.11/3.12, documentation and simulator interoperability CI.
+1. On ``v2``, select a candidate commit. Before publishing, the release
+   workflow runs ``mise run check:full`` on the tagged commit as its release
+   gate, and the guard requires that gate to have succeeded on it.
 2. To adopt a new interpreter, wait until its release is installable from
    PyPI, then pin that exact version in ``pyproject.toml`` and refresh the lock
    in a pull request. Build wheel/sdist and Docker; the wheel guard rejects

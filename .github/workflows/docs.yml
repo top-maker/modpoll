@@ -1,22 +1,11 @@
 name: docs
 
-# The documentation site of all three packages (DOC-02). Pushes to v2 build it with warnings as errors and check
-# its links (`mise run docs:build`, `docs:links`, both part of check:full; until v2 is merged into main they run
-# here because the release guard requires `docs`, and pull requests run the check workflow instead). A package
-# release, or a manual run, builds it from the release tag and publishes it to /v2/ on gh-pages; the 1.x site at
-# the root and /1.x/ is left alone. A modpoll-wot release also publishes the vocabulary at /vocab/wot-modbus/
-# from the same checkout. .nojekyll at the root of gh-pages keeps the _static
-# directories served.
+# Publishes the documentation site of all three packages (DOC-02). A package release, or a manual run, builds it
+# from the release tag and publishes it to /v2/ on gh-pages; the 1.x site at the root and /1.x/ is left alone.
+# Building it with warnings as errors and checking its links are part of check:full (`mise run docs:build`,
+# `docs:links`). A modpoll-wot release also publishes the vocabulary at /vocab/wot-modbus/ from the same
+# checkout. .nojekyll at the root of gh-pages keeps the _static directories served.
 on:
-  push:
-    branches: [v2]
-    paths:
-      - site/**
-      - packages/**
-      - mise.toml
-      - pyproject.toml
-      - uv.lock
-      - .github/workflows/docs.yml
   workflow_dispatch:
     inputs:
       tag:
@@ -33,31 +22,8 @@ permissions:
   contents: read
 
 jobs:
-  # The release guard (.github/scripts/release.py) requires this check on every release commit.
-  docs:
-    if: ${{ !inputs.tag }}
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - uses: jdx/mise-action@5228313ee0372e111a38da051671ca30fc5a96db # v3.6.3
-        with:
-          version: '2026.10.1'
-      - run: mise run docs:build
-
-  links:
-    name: docs links
-    if: ${{ !inputs.tag }}
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - uses: jdx/mise-action@5228313ee0372e111a38da051671ca30fc5a96db # v3.6.3
-        with:
-          version: '2026.10.1'
-      - run: mise run docs:links
-
   publish:
     name: docs publish
-    if: ${{ inputs.tag }}
     runs-on: ubuntu-latest
     permissions:
       contents: write

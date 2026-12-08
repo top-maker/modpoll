@@ -47,9 +47,15 @@ jobs:
           echo "git-tag=$git_tag" >> "$GITHUB_OUTPUT"
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           echo "image-version=$image_version" >> "$GITHUB_OUTPUT"
+  # The release gate: check:full on the release commit (.github/workflows/check.yml); the guard in publish
+  # requires it to have succeeded (.github/scripts/release.py).
+  gate:
+    name: modpoll release gate
+    if: startsWith(github.ref, 'refs/tags/')
+    uses: ./.github/workflows/check.yml
   publish:
     name: modpoll release publish
-    needs: candidate
+    needs: [candidate, gate]
     if: startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-latest
     permissions:
