@@ -24,6 +24,7 @@ These rules bind people and coding agents alike. Repo rules below take precedenc
 ### Discipline（纪律）
 
 - Aim at the spec and its acceptance criteria, and follow the repository's existing patterns; overall design quality is enforced at review time with `CODING_STANDARDS.md`, not at every step.
+- Agent can run `secrets:decrypt` or `setup` to write plaintext secrets to their ignored paths and run tasks that read them; plaintext never enters the agent's context. Do not `cat`, `grep`, print, copy or quote plaintext, and do not let command output contain secret values. When checking, use tasks that compare only non-secret properties such as key names.
 - Make only the requested change. Check the working tree before editing; do not refactor, reformat or clean up unrelated code, and keep unrelated changes out of commits.
 - Read the nearby code, documents and scripts before editing. Code and native configuration are the source of truth for behaviour and environment parameters, and runbooks for operating procedures; a plan only states intent. When these conflict, stop and report instead of improvising commands. Confirm the target environment and its configuration before running anything.
 - Never commit secrets, tokens, `.env` files or temporary debug files. If a credential is exposed, rotate it and report it at once.
