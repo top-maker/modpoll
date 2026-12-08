@@ -31,10 +31,10 @@ jobs:
     env:
       TAG: ${{ inputs.tag }}
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: ${{ inputs.tag }}
-      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
         with:
           version: 0.11.19
           python-version: "3.14"
@@ -51,7 +51,7 @@ jobs:
           cp -r packages/modpoll-wot/vocab/wot-modbus "$vocab"
           cp packages/modpoll-wot/modpoll_wot/schemas/acquisition-0.2.json "$vocab/"
           cp packages/modpoll-wot/profile.md "$vocab/contract-0.2.txt"
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: gh-pages
           path: pages
