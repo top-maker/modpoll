@@ -1,7 +1,7 @@
 name: modpoll-release
 # Releases modpoll from a `modpoll-v<version>` tag, and from nothing else: changing this file publishes nothing.
-# Check a change to it with actionlint on the pull request. Tags before TOOL-01 were `v<version>`; the scripts
-# still take that form ($TAG).
+# No CI workflow lints this file: run actionlint on a change to it locally. Tags before TOOL-01 were
+# `v<version>`; the scripts still take that form ($TAG).
 on:
   push:
     tags: ['modpoll-v2.*']
