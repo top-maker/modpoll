@@ -1,0 +1,7 @@
+#!/bin/sh
+# Commit hook: run the fast core gate only (mise run check).
+if ! command -v mise >/dev/null 2>&1; then
+  echo "pre-commit: mise not found; install mise to run the commit check (mise run check)" >&2
+  exit 1
+fi
+exec mise run check

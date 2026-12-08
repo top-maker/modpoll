@@ -270,9 +270,9 @@ def test_csv_tm_td_mqtt_equivalence_and_local_write_commands(
                     # 2.x renders the payload and the snapshot with one rule.
                     assert data == snapshot_values
                 assert len(data) == 37
-                assert (
-                    data["holding_reg01"] == 1
-                ), "retained command changed local device"
+                assert data["holding_reg01"] == 1, (
+                    "retained command changed local device"
+                )
                 if expected is None:
                     expected = dict(data)
                 # 1.x cannot show more than three decimals, so the versions are

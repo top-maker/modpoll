@@ -2,14 +2,11 @@ name: release tooling
 # The release checks every package's release workflow runs (.github/scripts/release.py), and the
 # property they rely on: job names are unique across the repository's workflows.
 
+# A check:full component: until v2 is merged into main it runs on pushes to v2; pull requests run the check
+# workflow, whose `check` already lints and tests the release checks (AGENTS.md).
 on:
   push:
     branches: [v2]
-    paths:
-      - .github/**
-      - packages/*/pyproject.toml
-      - packages/modsim/modsim/__init__.py
-  pull_request:
     paths:
       - .github/**
       - packages/*/pyproject.toml
@@ -24,15 +21,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
+      - uses: jdx/mise-action@5228313ee0372e111a38da051671ca30fc5a96db # v3.6.3
         with:
-          version: 0.11.19
-          python-version: '3.12'
-          enable-cache: true
-          cache-dependency-glob: uv.lock
-      - name: Install the workspace
-        run: uv sync --locked --all-packages --all-groups
-      - name: Lint the release checks
-        run: uv run --locked --no-sync ruff check .github/scripts
-      - name: Test the release checks
-        run: uv run --locked --no-sync pytest -q .github/scripts
+          version: '2026.10.1'
+      - run: mise run deps
+      - run: mise run test .github/scripts

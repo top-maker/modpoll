@@ -103,9 +103,9 @@ def test_remote_model_single_device_read_and_stop(tmp_path):
                     pass
             except OSError:
                 break
-            assert (
-                time.monotonic() < deadline
-            ), "Owned simulator listener remained after stop"
+            assert time.monotonic() < deadline, (
+                "Owned simulator listener remained after stop"
+            )
             time.sleep(0.05)
 
 

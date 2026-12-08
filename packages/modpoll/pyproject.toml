@@ -21,7 +21,6 @@ serial = []
 
 [dependency-groups]
 dev = [
-    "pre-commit>=3.5.0,<4.0.0",
     "pytest>=8.2.2,<9.0.0",
     "deptry>=0.16.1,<0.17.0",
     "tox>=4.16.0,<5.0.0",

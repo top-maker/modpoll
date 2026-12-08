@@ -1,4 +1,7 @@
 name: modsim
+# check:full components for modsim. Until v2 is merged into main they run on every push to v2 that touches
+# modsim or what it uses, because the release guard (.github/scripts/release.py) requires these checks on the
+# release commit; pull requests run the check workflow instead (AGENTS.md).
 
 on:
   push:
@@ -10,20 +13,6 @@ on:
       - mise.toml
       - pyproject.toml
       - uv.lock
-      - .pre-commit-config.yaml
-      - .github/actions/**
-      - .github/workflows/modsim.yml
-  pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
-    paths:
-      - packages/modsim/**
-      - packages/modpoll/**
-      - packages/modpoll-wot/**
-      - mise.toml
-      - pyproject.toml
-      - uv.lock
-      - .pre-commit-config.yaml
-      - .github/actions/**
       - .github/workflows/modsim.yml
 
 # Job names are prefixed so they never share a check name with modpoll's; the release guard
@@ -33,80 +22,37 @@ jobs:
     name: modsim quality
     runs-on: ubuntu-latest
     steps:
-      - name: Check out
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-
-      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
-        with:
-          path: ~/.cache/pre-commit
-          key: pre-commit-${{ hashFiles('.pre-commit-config.yaml') }}
-
-      - name: Set up mise
-        uses: jdx/mise-action@5228313ee0372e111a38da051671ca30fc5a96db # v3.6.3
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: jdx/mise-action@5228313ee0372e111a38da051671ca30fc5a96db # v3.6.3
         with:
           version: '2026.10.1'
-          install_args: python uv
-
-      - name: Install dependencies
-        run: mise run modsim:deps
-
-      - name: Run checks
-        run: mise run modsim:check
+      - run: mise run modsim:deps
+      - run: mise run modsim:check
 
   tox:
     name: modsim tox (${{ matrix.python-version }})
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: packages/modsim
     strategy:
       matrix:
         include:
           - python-version: "3.10"
-            tox-env: py310
           - python-version: "3.14"
-            tox-env: py314
       fail-fast: false
     steps:
-      - name: Check out
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-
-      - name: Set up uv and Python
-        uses: ./.github/actions/setup-uv
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: jdx/mise-action@5228313ee0372e111a38da051671ca30fc5a96db # v3.6.3
         with:
-          package: modsim
-          python-version: ${{ matrix.python-version }}
-
-      - name: Prepare immutable public model inputs
-        run: uv run --locked python tools/fetch-models.py
-
-      - name: Test with tox
-        run: uv run --locked --no-sync tox -e ${{ matrix.tox-env }}
+          version: '2026.10.1'
+      - run: mise run modsim:deps
+      - run: mise run modsim:tox ${{ matrix.python-version }}
 
   snapshot-replay:
     name: modpoll snapshot replay
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: packages/modsim
     steps:
-      - name: Check out
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-
-      - name: Set up uv and Python
-        uses: ./.github/actions/setup-uv
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: jdx/mise-action@5228313ee0372e111a38da051671ca30fc5a96db # v3.6.3
         with:
-          package: modsim
-
-      # SIM-08: the client is this commit's modpoll, installed from its wheels apart from modsim.
-      - name: Install this commit's modpoll in its own environment
-        run: |
-          uv build --wheel --no-sources --package modpoll --out-dir "$RUNNER_TEMP/modpoll-dist"
-          uv build --wheel --no-sources --package modpoll-wot --out-dir "$RUNNER_TEMP/modpoll-dist"
-          uv venv "$RUNNER_TEMP/modpoll"
-          uv pip install --python "$RUNNER_TEMP/modpoll/bin/python" "$RUNNER_TEMP"/modpoll-dist/*.whl
-
-      - name: Export with modpoll and replay with modsim
-        env:
-          MODSIM_TEST_MODPOLL_PYTHON: ${{ runner.temp }}/modpoll/bin/python
-        run: uv run --locked pytest tests/test_snapshot_replay.py -v
+          version: '2026.10.1'
+      - run: mise run modsim:deps
+      - run: mise run modsim:replay

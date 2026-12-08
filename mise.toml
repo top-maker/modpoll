@@ -15,7 +15,7 @@ python scripts/worktree_env.py
 """
 
 [tasks.setup]
-description = "Initialize this clone once in a terminal: confirm deps and the git pre-commit hooks, then summarize (only reports without a terminal)"
+description = "Initialize this clone once in a terminal: confirm deps and enabling the git hooks in .githooks, then summarize (only reports without a terminal)"
 quiet = true
 raw = true
 run = "python scripts/setup_clone.py"
@@ -68,28 +68,59 @@ docker compose -f packages/modsim/examples/docker-compose.yaml down -v
 '''
 
 [tasks.test]
-description = "Run all offline unit tests across the repository and packages"
-depends = ["modpoll:test", "modsim:test", "wot:test"]
-run = """
-#!/usr/bin/env bash
-set -euo pipefail
-python -m unittest discover -s tests
-uv run --locked --no-sync pytest -q .github/scripts
-"""
+description = "Run every test suite in full (repository tests and each package's, all markers); with paths or pytest options, only those tests: mise run test packages/modsim/tests/test_codec.py -k tcp"
+run = "uv run --locked --no-sync python scripts/run_tests.py"
 
+# check is the fast core gate: offline after `mise run deps`, within a minute, run by .githooks/pre-commit and
+# before every merge into v2. check:full is the release gate: check plus everything CI runs. Until v2 is merged
+# into main, pushes to v2 run the check:full components as the CI jobs the release guard requires (AGENTS.md).
 [tasks.check]
-description = "Run all offline repository and package checks (lint, formatting, lockfile, Compose config, wheel smoke-test, and tests)"
-depends = ["test", "modpoll:check", "modsim:check", "wot:check"]
+description = "Fast core gate (commit hook, before merging into v2): lockfile, lint and formatting, file hygiene, working-tree secret scan, Compose config and the core offline tests"
+depends = ["modpoll:check", "modsim:check", "wot:test"]
 run = """
 #!/usr/bin/env bash
 set -euo pipefail
-uv run --locked --no-sync ruff check scripts tests .github/scripts
+uv lock --check --offline
+uv run --locked --no-sync ruff check scripts tests .github/scripts packages/modpoll-wot
+uv run --locked --no-sync python scripts/check_files.py packages/modpoll packages/modsim
+# Trailing whitespace and conflict markers in the tracked files, as they are in the working tree.
+git diff --check "$(git hash-object -t tree /dev/null)" -- packages/modpoll packages/modsim
 docker compose -f packages/modpoll/docker-compose.yml config --quiet
 docker compose -f packages/modsim/examples/docker-compose.yaml config --quiet
+# gitleaks dir does not honour .gitignore: scan a private copy of the files git does not ignore.
+scan=$(mktemp -d "${TMPDIR:-/tmp}/modpoll-check-scan.XXXXXX")
+trap 'rm -rf -- "$scan"' EXIT
+git ls-files -z --cached --others --exclude-standard | while IFS= read -r -d '' file; do
+  if [ -f "$file" ]; then cp --parents -t "$scan" -- "$file"; fi
+done
+(cd "$scan" && gitleaks dir --redact --no-banner --log-level warn --config "$OLDPWD/.gitleaks.toml" .)
+uv run --locked --no-sync pytest -q tests .github/scripts
 """
 
+[tasks."check:full"]
+description = "Release gate for pull requests into main: check, then the full tests, history secret scan, commit subjects, package builds, Python matrices, interop, integration and documentation (needs network, Docker and npm)"
+depends = ["check"]
+# Commits up to the v2 tip when the commit format check was added are left as they were pushed.
+env = { MODPOLL_COMMIT_FORMAT_SINCE = "259d7863690ec8b0246150025e9a6008327613d9" }
+run = [
+  { task = "test" },
+  { task = "check:history" },
+  "python scripts/check_commit_messages.py",
+  { task = "wot:check" },
+  { task = "wot:consumer" },
+  { task = "wot:matrix" },
+  { task = "modpoll:tox" },
+  { task = "modsim:tox" },
+  { task = "modsim:replay" },
+  { task = "modsim:catalog-interop" },
+  { task = "modpoll:interop" },
+  { task = "integration:test" },
+  { task = "docs:build" },
+  { task = "docs:links" },
+]
+
 [tasks."check:history"]
-description = "Scan the full Git history (all refs) for secrets (matches are redacted in the output)"
+description = "Scan the full Git history (all refs) for secrets (matches are redacted in the output); part of check:full"
 run = "gitleaks git --redact --no-banner --config .gitleaks.toml --log-opts=--all ."
 
 [tasks."modpoll:deps"]
@@ -97,19 +128,81 @@ description = "Sync locked modpoll dependencies (preserving other workspace pack
 run = "uv sync --locked --inexact --all-extras --group dev --package modpoll"
 
 [tasks."modpoll:test"]
-description = "Run the offline modpoll unit tests"
+description = "Run the core offline modpoll tests (without the integration marker)"
 run = 'uv run --locked --no-sync --directory packages/modpoll pytest tests -m "not integration"'
 
 [tasks."modpoll:check"]
-description = "Run offline checks and tests for modpoll"
+description = "Fast offline checks for modpoll: lint, formatting, dependency declarations and the core tests"
 depends = ["modpoll:test"]
 run = """
 #!/usr/bin/env bash
 set -euo pipefail
-uv lock --check
-git ls-files -z packages/modpoll | xargs -0 uv run --locked --no-sync pre-commit run --config .pre-commit-config.yaml --files
 uv run --locked --no-sync ruff check packages/modpoll
+uv run --locked --no-sync ruff format --check packages/modpoll
 uv run --locked --no-sync --directory packages/modpoll deptry .
+"""
+
+[tasks."modpoll:tox"]
+description = "Run modpoll's tox suite under each given Python (default 3.10 3.14) in a temporary environment; part of check:full"
+dir = "{{config_root}}/packages/modpoll"
+run = """
+#!/usr/bin/env bash
+set -euo pipefail
+[ "$#" -gt 0 ] || set -- 3.10 3.14
+work=$(mktemp -d "${TMPDIR:-/tmp}/modpoll-tox.XXXXXX")
+trap 'rm -rf -- "$work"' EXIT
+for version in "$@"; do
+  export UV_PROJECT_ENVIRONMENT="$work/py$version"
+  uv sync --quiet --locked --python "$version" --all-extras --all-groups --package modpoll
+  uv run --locked --no-sync tox -e "py${version/./}"
+done
+"""
+
+[tasks."modpoll:interop"]
+description = "Compare modpoll with its pinned 1.x baseline and modsim fixture, node-wot and a private MQTT broker; part of check:full (needs network, Docker and npm; MODPOLL_INTEROP_DIR keeps the reports)"
+run = """
+#!/usr/bin/env bash
+set -euo pipefail
+for tool in docker npm git; do
+  command -v "$tool" >/dev/null || { echo "modpoll:interop: $tool is required" >&2; exit 1; }
+done
+docker info >/dev/null 2>&1 || { echo "modpoll:interop: the Docker daemon is not reachable; it runs the MQTT broker" >&2; exit 1; }
+# MODPOLL_INTEROP_DIR keeps the checkouts and reports (CI uploads them); otherwise they are removed at exit.
+if [ -n "${MODPOLL_INTEROP_DIR:-}" ]; then
+  mkdir -p "$MODPOLL_INTEROP_DIR"
+  work=$(cd "$MODPOLL_INTEROP_DIR" && pwd)
+  remove=
+else
+  work=$(mktemp -d "${TMPDIR:-/tmp}/modpoll-interop.XXXXXX")
+  remove=$work
+fi
+broker="modpoll-mqtt-$$-$RANDOM"
+trap 'docker rm -f "$broker" >/dev/null 2>&1 || true; if [ -n "$remove" ]; then rm -rf -- "$remove"; fi' EXIT
+# The interop checks keep their pinned 1.x baseline and simulator fixture.
+fetch() {
+  git init -q "$work/$2"
+  git -C "$work/$2" fetch -q --depth 1 "https://github.com/top-maker/$1" "$3"
+  git -C "$work/$2" checkout -q -f --detach FETCH_HEAD
+  uv venv --quiet --clear "$work/$2/.venv"
+  uv pip install --quiet --python "$work/$2/.venv/bin/python" -r "$work/$2/requirements.txt"
+  uv pip install --quiet --python "$work/$2/.venv/bin/python" --no-deps "$work/$2"
+  uv pip install --quiet --python "$work/$2/.venv/bin/python" pyserial==3.5
+}
+fetch modpoll modpoll-1x 0b42099e8b22eaaa4788a9f91e8bf60b4870204c
+fetch modsim modsim 92fe5d4c417b2691693feb2b6bd93fd1f54439fe
+npm ci --prefix packages/modpoll/tools/wot-interop --ignore-scripts --no-audit --no-fund
+cd packages/modpoll
+export MODSIM_PYTHON="$work/modsim/.venv/bin/python" MODSIM_SOURCE="$work/modsim" MODPOLL_1X_SOURCE="$work/modpoll-1x"
+uv run --locked --no-sync python -m modpoll_wot validate examples/modsim.tm.json --profile
+uv run --locked --no-sync pytest -q tests/test_profile_interop.py --junitxml="$work/profile-results.xml"
+uv run --locked --no-sync python tools/verify_modsim_equivalence.py --modpoll-1x "$work/modpoll-1x" --modsim "$work/modsim" --report "$work/report.json"
+uv run --locked --no-sync pytest -q tests/test_process_lifecycle.py tests/test_modsim_interop.py tests/test_wot_reading_interop.py tests/test_transport_interop.py tests/test_failure_interop.py --junitxml="$work/transport-results.xml"
+port=${MODPOLL_MQTT_PORT:-18883}
+printf 'listener 1883\nallow_anonymous true\npersistence false\n' > "$work/mosquitto.conf"
+docker run -d --name "$broker" -p "127.0.0.1:$port:1883" -v "$work/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro" eclipse-mosquitto:2 >/dev/null
+MODPOLL_MQTT_HOST=127.0.0.1 MODPOLL_MQTT_PORT=$port MODPOLL_MQTT_INTEGRATION=1 \
+  uv run --locked --no-sync pytest -q tests/test_mqtt_modsim_interop.py tests/test_local_mqtt_broker.py tests/test_mqtt_tls.py --junitxml="$work/mqtt-results.xml"
+if [ -z "$remove" ]; then echo "modpoll:interop: reports in $work"; fi
 """
 
 [tasks."modpoll:clean"]
@@ -129,22 +222,82 @@ description = "Sync locked modsim dependencies (preserving other workspace packa
 run = "uv sync --locked --inexact --group dev --package modsim"
 
 [tasks."modsim:test"]
-description = "Run the offline modsim unit tests"
-run = "uv run --locked --no-sync --directory packages/modsim pytest --doctest-modules"
+description = "Run the core offline modsim tests and doctests (without the integration marker)"
+run = 'uv run --locked --no-sync --directory packages/modsim pytest --doctest-modules -m "not integration"'
 
 [tasks."modsim:check"]
-description = "Run offline checks and tests for modsim"
+description = "Fast offline checks for modsim: types, lint, formatting, dependency declarations, the generated TD and the core tests"
 depends = ["modsim:test"]
 run = """
 #!/usr/bin/env bash
 set -euo pipefail
-uv lock --check
-git ls-files -z packages/modsim | xargs -0 uv run --locked --no-sync pre-commit run --config .pre-commit-config.yaml --files
 uv run --locked --no-sync --directory packages/modsim mypy
 uv run --locked --no-sync ruff check packages/modsim
+uv run --locked --no-sync ruff format --check packages/modsim
 uv run --locked --no-sync --directory packages/modsim deptry .
 uv run --locked --no-sync --directory packages/modsim python tools/generate-td.py --check
 """
+
+[tasks."modsim:tox"]
+description = "Run modsim's tox suite under each given Python (default 3.10 3.14) in a temporary environment; part of check:full (fetches the public model inputs)"
+dir = "{{config_root}}/packages/modsim"
+run = """
+#!/usr/bin/env bash
+set -euo pipefail
+[ "$#" -gt 0 ] || set -- 3.10 3.14
+uv run --locked --no-sync python tools/fetch-models.py
+work=$(mktemp -d "${TMPDIR:-/tmp}/modsim-tox.XXXXXX")
+trap 'rm -rf -- "$work"' EXIT
+for version in "$@"; do
+  export UV_PROJECT_ENVIRONMENT="$work/py$version"
+  uv sync --quiet --locked --python "$version" --all-extras --all-groups --package modsim
+  uv run --locked --no-sync tox -e "py${version/./}"
+done
+"""
+
+[tasks."modsim:replay"]
+description = "Export snapshots with this commit's modpoll, installed from its wheels apart from modsim, and replay them with modsim; part of check:full"
+dir = "{{config_root}}/packages/modsim"
+run = """
+#!/usr/bin/env bash
+set -euo pipefail
+work=$(mktemp -d "${TMPDIR:-/tmp}/modsim-replay.XXXXXX")
+trap 'rm -rf -- "$work"' EXIT
+uv build --quiet --wheel --no-sources --package modpoll --out-dir "$work/dist"
+uv build --quiet --wheel --no-sources --package modpoll-wot --out-dir "$work/dist"
+uv venv --quiet "$work/modpoll"
+uv pip install --quiet --python "$work/modpoll/bin/python" "$work"/dist/*.whl
+MODSIM_TEST_MODPOLL_PYTHON="$work/modpoll/bin/python" uv run --locked --no-sync pytest tests/test_snapshot_replay.py -v
+"""
+
+[tasks."modsim:catalog-interop"]
+description = "Serve the fixed public model with this commit's modsim and read it with modpoll and node-wot, each installed apart; part of check:full (needs network and npm; MODSIM_CATALOG_INTEROP_REPORT names the report)"
+dir = "{{config_root}}/packages/modsim"
+run = """
+#!/usr/bin/env bash
+set -euo pipefail
+command -v npm >/dev/null || { echo "modsim:catalog-interop: npm is required for the node-wot reader" >&2; exit 1; }
+work=$(mktemp -d "${TMPDIR:-/tmp}/modsim-catalog-interop.XXXXXX")
+trap 'rm -rf -- "$work"' EXIT
+report=${MODSIM_CATALOG_INTEROP_REPORT:-$work/catalog-interop.json}
+npm ci --prefix ../modpoll/tools/wot-interop --ignore-scripts --no-audit --no-fund
+uv build --quiet --wheel --no-sources --package modpoll --out-dir "$work/modpoll-dist"
+uv build --quiet --wheel --no-sources --package modpoll-wot --out-dir "$work/modpoll-dist"
+uv venv --quiet "$work/modpoll"
+uv pip install --quiet --python "$work/modpoll/bin/python" "$work"/modpoll-dist/*.whl
+uv build --quiet --wheel --no-sources --package modsim --out-dir "$work/modsim-dist"
+uv build --quiet --wheel --no-sources --package modpoll-wot --out-dir "$work/modsim-dist"
+uv venv --quiet "$work/modsim"
+uv pip install --quiet --python "$work/modsim/bin/python" "$work"/modsim-dist/*.whl
+mkdir -p "$work/catalog-acceptance/tools" "$work/catalog-acceptance/examples"
+cp tools/catalog-interop.py tools/fetch-models.py "$work/catalog-acceptance/tools/"
+cp examples/model-source.yaml "$work/catalog-acceptance/examples/"
+reader="$PWD/../modpoll/tools/wot-interop/read-write.cjs"
+cd "$work/catalog-acceptance"
+"$work/modsim/bin/python" tools/fetch-models.py --output "$work/catalog-acceptance/inputs"
+"$work/modsim/bin/python" tools/catalog-interop.py --modpoll-python "$work/modpoll/bin/python" --node-reader "$reader" --output "$report"
+"""
+
 
 [tasks."modsim:clean"]
 description = "Remove modsim build artifacts"
@@ -205,4 +358,77 @@ cd "$tmp"
 "$tmp/.venv/bin/modpoll-wot" validate-report "$report" --model "$numeric"
 printf '{"numeric": {"counter": 7, "missing": null}}' > snapshot.json
 "$tmp/.venv/bin/modpoll-wot" validate snapshot.json --kind data
+"""
+
+[tasks."wot:matrix"]
+description = "Run the modpoll-wot tests under each given Python (default 3.10 3.14) in a temporary environment; part of check:full"
+dir = "{{config_root}}/packages/modpoll-wot"
+run = """
+#!/usr/bin/env bash
+set -euo pipefail
+[ "$#" -gt 0 ] || set -- 3.10 3.14
+work=$(mktemp -d "${TMPDIR:-/tmp}/wot-matrix.XXXXXX")
+trap 'rm -rf -- "$work"' EXIT
+for version in "$@"; do
+  export UV_PROJECT_ENVIRONMENT="$work/py$version"
+  uv sync --quiet --locked --python "$version" --package modpoll-wot
+  uv run --locked --no-sync pytest -q
+done
+"""
+
+[tasks."wot:consumer"]
+description = "Run each given consumer's tests (default modpoll modsim) against the modpoll-wot wheel in packages/modpoll-wot/dist (wot:build or wot:check) instead of the workspace source; part of check:full"
+run = """
+#!/usr/bin/env bash
+set -euo pipefail
+[ "$#" -gt 0 ] || set -- modpoll modsim
+shopt -s nullglob
+count=0
+for wheel in "$PWD"/packages/modpoll-wot/dist/*.whl; do count=$((count + 1)); done
+[ "$count" -eq 1 ] || { echo "wot:consumer: expected 1 wheel in packages/modpoll-wot/dist, found $count; run mise run wot:build" >&2; exit 1; }
+work=$(mktemp -d "${TMPDIR:-/tmp}/wot-consumer.XXXXXX")
+trap 'rm -rf -- "$work"' EXIT
+for package in "$@"; do
+  export UV_PROJECT_ENVIRONMENT="$work/$package"
+  uv sync --quiet --locked --all-extras --all-groups --package "$package"
+  uv pip install --quiet --reinstall --no-deps --python "$UV_PROJECT_ENVIRONMENT/bin/python" "$wheel"
+  if [ "$package" = modsim ]; then
+    (cd packages/modsim && uv run --no-sync python tools/fetch-models.py)
+  fi
+  (cd "packages/$package" && uv run --no-sync pytest -q tests)
+done
+"""
+
+[tasks."integration:test"]
+description = "Run this commit's modsim and modpoll against each other with modpoll-wot's conformance model and node-wot (integration/); part of check:full (needs npm; extra arguments go to pytest)"
+run = """
+#!/usr/bin/env bash
+set -euo pipefail
+command -v npm >/dev/null || { echo "integration:test: npm is required for the node-wot reader" >&2; exit 1; }
+npm ci --prefix packages/modpoll/tools/wot-interop --ignore-scripts --no-audit --no-fund
+uv run --locked --no-sync pytest -q integration "$@"
+"""
+
+[tasks."docs:build"]
+description = "Build the documentation site from site/ with warnings as errors, in a temporary Python 3.14 environment; part of check:full"
+run = """
+#!/usr/bin/env bash
+set -euo pipefail
+work=$(mktemp -d "${TMPDIR:-/tmp}/modpoll-docs.XXXXXX")
+trap 'rm -rf -- "$work"' EXIT
+export UV_PROJECT_ENVIRONMENT="$work/.venv"
+uv sync --quiet --locked --only-group docs --python 3.14
+uv run --no-sync sphinx-build -W --keep-going -b html -d "$work/doctrees" site "$work/html"
+"""
+
+[tasks."docs:links"]
+description = "Check the links of the documentation site, in a temporary Python 3.14 environment; part of check:full (needs network)"
+run = """
+#!/usr/bin/env bash
+set -euo pipefail
+work=$(mktemp -d "${TMPDIR:-/tmp}/modpoll-docs-links.XXXXXX")
+trap 'rm -rf -- "$work"' EXIT
+export UV_PROJECT_ENVIRONMENT="$work/.venv"
+uv sync --quiet --locked --only-group docs --python 3.14
+uv run --no-sync sphinx-build -b linkcheck -d "$work/doctrees" site "$work/linkcheck"
 """

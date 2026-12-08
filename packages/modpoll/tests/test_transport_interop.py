@@ -40,8 +40,9 @@ class PtyBridge:
         self.right, self.right_slave = os.openpty()
         tty.setraw(self.left_slave)
         tty.setraw(self.right_slave)
-        self.client_path, self.server_path = os.ttyname(self.left_slave), os.ttyname(
-            self.right_slave
+        self.client_path, self.server_path = (
+            os.ttyname(self.left_slave),
+            os.ttyname(self.right_slave),
         )
         self.stop = threading.Event()
         self.trace = bytearray()
