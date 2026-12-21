@@ -71,6 +71,7 @@ class Step:
     done: str
     check: Callable[[], Check]
     apply: Callable[[], Applied]
+    fix: str = ""
 
 
 @dataclass(frozen=True)
@@ -90,6 +91,11 @@ class Report:
     def line(self, status: str, text: str) -> None:
         if not self.summary:
             print(f"  {status:<9}{text}")
+
+    def detail(self, status: str, name: str, reason: str, fix: str = "") -> None:
+        if self.summary:
+            suffix = f" (fix: {fix})" if fix else ""
+            print(f"{status}: {name}: {reason}{suffix}")
 
     def tail(self, output: str) -> None:
         """The last lines of a failed command's output; in summary mode unindented, for the caller to indent."""
@@ -154,6 +160,7 @@ def steps() -> list[Step]:
             done="environment in sync with uv.lock",
             check=deps_check,
             apply=lambda: run_command(["mise", "run", "deps"]),
+            fix="mise run deps",
         ),
         Step(
             name="hooks",
@@ -161,6 +168,7 @@ def steps() -> list[Step]:
             done=f"core.hooksPath is {HOOKS_DIR}",
             check=hooks_check,
             apply=lambda: run_command(HOOKS_ENABLE),
+            fix=" ".join(HOOKS_ENABLE),
         ),
     ]
 
@@ -203,6 +211,7 @@ def run_step(step: Step, ask: Optional[Callable[[str], bool]], report: Optional[
         return Outcome(step.name, step.title, PRESENT, check.detail)
     if ask is None:
         report.line(MISSING, f"{step.title}: {check.detail}")
+        report.detail(MISSING, step.name, check.detail, step.fix)
         return Outcome(step.name, step.title, MISSING, check.detail)
     if check.confirm is not None and not ask(f"{check.confirm}? [Y/n] "):
         report.line(SKIPPED, f"{step.title} (declined)")
@@ -210,6 +219,7 @@ def run_step(step: Step, ask: Optional[Callable[[str], bool]], report: Optional[
     applied = step.apply()
     if not applied.ok:
         report.line(FAILED, f"{step.title}: {applied.reason}")
+        report.detail(FAILED, step.name, applied.reason, step.fix)
         report.tail(applied.output)
         return Outcome(step.name, step.title, FAILED, applied.reason)
     report.line(DONE, f"{step.title}: {step.done}")

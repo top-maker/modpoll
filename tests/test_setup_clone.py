@@ -204,7 +204,11 @@ class SetupCloneTest(unittest.TestCase):
 
         self.assertNotEqual(code, 0)
         self.assertEqual(err, "")
-        expected = [f"fake-mise-line-{n}" for n in range(11, 30)] + ["fake-mise-error", "done 1, missing 1, missing: deps (failed)"]
+        expected = (
+            ["failed: deps: exited with status 1 (fix: mise run deps)"]
+            + [f"fake-mise-line-{n}" for n in range(11, 30)]
+            + ["fake-mise-error", "done 1, missing 1, missing: deps (failed)"]
+        )
         self.assertEqual(out.split("\n")[:-1], expected)
 
     def test_summary_mode_without_a_terminal_writes_nothing_and_names_the_missing_steps(self):
@@ -213,7 +217,17 @@ class SetupCloneTest(unittest.TestCase):
         code, out, err = self.run_summary(extra_env={"FAKE_UV_CHECK": "1"})
 
         self.assertNotEqual(code, 0)
-        self.assertEqual(out, "missing 2, missing: deps, hooks\n")
+        self.assertEqual(
+            out,
+            "\n".join(
+                [
+                    "missing: deps: virtual environment is not in sync with uv.lock (fix: mise run deps)",
+                    "missing: hooks: core.hooksPath is unset (fix: git config core.hooksPath .githooks)",
+                    "missing 2, missing: deps, hooks",
+                    "",
+                ]
+            ),
+        )
         self.assertEqual(err, "")
         self.assertEqual(self.snapshot(), before)
         self.assertEqual([c for c in self.calls() if "--check" not in c["args"]], [])
