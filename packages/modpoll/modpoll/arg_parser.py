@@ -28,19 +28,16 @@ def get_parser():
         dest="config",
         default=None,
         help=(
-            "Local path or URL of a v1 CSV or WoT TM/TD JSON configuration, or "
-            "modiohub:<id>@<version> for a custom Thing Model in your ModioHub "
-            "Workspace (run modpoll login first unless it is shared). "
+            "Local path or URL of a v1 CSV or WoT TM/TD JSON configuration. "
             "The format is detected from the content, not the filename. "
-            "Required unless --device is given."
+            "Required."
         ),
         nargs="+",
     )
     verification = parser.add_argument_group(
         "verification",
         "--report reads chosen points of one Thing Model once, read-only and "
-        "without retries, and reports which of them could be read; --upload "
-        "sends a verification report to ModioHub. A report shows two levels: "
+        "without retries, and reports which of them could be read. A report shows two levels: "
         "communication verified (every point in it was read and every identity "
         "point matches) and value confirmed (a point you named, after comparing "
         "it with the device). A report says nothing about "
@@ -55,12 +52,12 @@ def get_parser():
         default=None,
         metavar="FILE",
         help=(
-            "Read the chosen points once and write the verification report to "
+            "Experimental. Read the chosen points once and write the verification report to "
             "FILE ('-' prints it). Chosen are the points with a reading tag (of "
             "numbered channels only the lowest) or, in a model without tags, all "
             "points if there are at most 32; identity points are always added. "
-            "See --points. Without FILE the save location, "
-            "the points whose values agreed or were wrong and whether to upload "
+            "See --points. Without FILE the save location and "
+            "the points whose values agreed or were wrong "
             "are asked interactively. The report lists each point's result and "
             "carries no address, Unit ID, serial number or value read."
         ),
@@ -70,44 +67,22 @@ def get_parser():
         type=lambda text: [name.strip() for name in text.split(",") if name.strip()],
         metavar="NAME,...",
         help=(
-            "The points --report reads, instead of the default choice: property "
+            "Experimental. The points --report reads, instead of the default choice: property "
             "names of the Thing Model, separated by commas. Identity points are "
             "always added; a report holds at most 32 points."
         ),
     )
     verification.add_argument(
-        "--upload",
-        nargs="?",
-        const="",
-        default=None,
-        metavar="FILE",
-        help=(
-            "Upload a verification report to ModioHub. With FILE (or a file "
-            "chosen interactively, the newest report-DATE.json by default) a "
-            "saved report is uploaded without reading a device: it is shown "
-            "for confirmation and uploaded once you agree; you are signed in "
-            "with the browser only when no login exists. Together with "
-            "--report, the report of the verification read is uploaded "
-            "instead of only being saved. Only a report whose points were all "
-            "read and whose identity points match can be uploaded."
-        ),
+        "--upload", nargs="?", const="", default=None, help=argparse.SUPPRESS
     )
-    verification.add_argument(
-        "--yes",
-        action="store_true",
-        help=(
-            "Answer the report questions without asking: keep the default "
-            "report file and upload it. No value is confirmed. Needs --report or --upload and an "
-            "existing sign-in (the browser sign-in is interactive)."
-        ),
-    )
+    verification.add_argument("--yes", action="store_true", help=argparse.SUPPRESS)
     verification.add_argument(
         "--confirm",
         nargs="+",
         default=[],
         metavar="POINT",
         help=(
-            "Value confirmed: points of the report whose values you compared with "
+            "Experimental. Value confirmed: points of the report whose values you compared with "
             "the device's display, a meter or a known signal and found right, by "
             "property name"
         ),
@@ -117,7 +92,10 @@ def get_parser():
         nargs="+",
         default=[],
         metavar="POINT",
-        help="Points of the report whose values you compared and found wrong, by property name",
+        help=(
+            "Experimental. Points of the report whose values you compared and found "
+            "wrong, by property name"
+        ),
     )
     parser.add_argument(
         "--param",
@@ -263,7 +241,12 @@ def get_parser():
         "--mqtt-user", default=None, help="Username for authentication (optional)"
     )
     parser.add_argument(
-        "--mqtt-pass", default=None, help="Password for authentication (optional)"
+        "--mqtt-pass",
+        default=None,
+        help=(
+            "Password for authentication (optional). Prefer the environment variable "
+            "MODPOLL_MQTT_PASSWORD: arguments are visible in the process list."
+        ),
     )
     parser.add_argument("--mqtt-use-tls", action="store_true", help="Use TLS")
     parser.add_argument(

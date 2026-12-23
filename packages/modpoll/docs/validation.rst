@@ -164,10 +164,9 @@ Verification command consolidation
 
 On 2026-11-12 the full-read flags became the ``modpoll verify`` subcommand and
 the catalog fetch was removed (maintainer decision, after the 2.0.0a7
-preview): ``modpoll verify --config MODEL --tcp HOST [--report FILE]
-[--upload]`` replaces ``--full-read``/``--report``/``--upload`` at the top
-level; ``--device`` is gone because ``--config`` already covers local files,
-URLs and ``modiohub:`` Workspace references; ``--chassis``/``--firmware``/
+preview): ``modpoll verify --config MODEL --tcp HOST [--report FILE]``
+replaces ``--full-read``/``--report`` at the top level; ``--device`` is gone
+because ``--config`` already covers local files and URLs; ``--chassis``/``--firmware``/
 ``--configuration`` are gone because the report schema treats the environment
 as optional. Verification options used without ``verify`` exit 2 with a
 pointer to the command. After the change ``make check`` passed and the
@@ -176,42 +175,17 @@ including new refusal cases for the removed spellings and the verify
 subcommand reaching the transport check.
 
 
-Interactive report and upload on a normal read
-----------------------------------------------
+Interactive report on a normal read
+-----------------------------------
 
 On 2026-11-13 the ``verify`` subcommand was replaced by plain flags on the
 normal read (maintainer decision: the tools have no subcommand tradition, and
 verification is a by-product of reading a device). ``--report`` without FILE
-asks where to save (default ``report-<date>.json``), whether the values look
+asks where to save (default ``report-<date>.json``) and whether the values look
 right (yes/no/not checked, judged as confirm-all or reject-all over the points
-the device answered), and whether to upload; ``--upload`` signs in inline with
-the browser flow when there is no session. ``--product`` is gone with schema 4
-(modpoll-wot 0.6.0a1): the receiving service resolves the product from the
-model fingerprint. After the change ``make check`` passed and the offline
-suite passed 238 tests with 58 integration tests deselected, including the
-interactive save/judgment flow, the inline sign-in, and refusal cases for
-``--confirm``/``--yes`` without ``--report``/``--upload``. End-to-end against a
-local modsim: ``--config examples/modsim.tm.json --tcp ... --report -`` prints
-a schema-4 report with all 37 points ``ok``.
-
-On 2026-11-13 (second revision) ``--upload`` was decoupled from the read:
-``--upload FILE`` uploads a report saved earlier without reading a device
-(the file is previewed and confirmed first; bare ``--upload`` offers the
-newest ``report-*.json``), while ``--report --upload`` still uploads the fresh
-verification read. After the user agrees, the tool reports which ModioHub it
-is signed in to and uploads; the browser sign-in starts only without a login.
-Without ``MODIOHUB_URL`` the server of the only stored login stands
-(modpoll-wot 0.6.0a2 ``active_server``), so a staging login is no longer
-mistaken for the default server. After the change the offline suite passed
-with the new upload-only, interactive file-choice and active-server cases; the
-two serial-port construction tests fail in this environment only for the
-missing serial device and pass in CI.
-
-In the same revision ``--report`` was made to include the upload: the
-interactive run asks whether to upload after saving, and ``--report --yes``
-reads, keeps the default ``report-<date>.json`` and uploads without asking,
-failing fast when no login exists (the browser sign-in stays interactive).
-``--yes`` now stands on ``--report`` or ``--upload``. After the change the
-offline suite passed with the new save-and-upload and no-login refusal cases;
-the two serial-port construction tests fail in this environment only for the
-missing serial device and pass in CI.
+the device answered). ``--product`` is gone with schema 4 (modpoll-wot
+0.6.0a1). After the change ``make check`` passed and the offline suite passed
+238 tests with 58 integration tests deselected, including the interactive
+save and judgment flow. End-to-end against a local modsim: ``--config
+examples/modsim.tm.json --tcp ... --report -`` prints a schema-4 report with all
+37 points ``ok``.

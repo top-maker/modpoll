@@ -2,9 +2,7 @@
 
 modpoll accepts JSON configurations using WoT TM/TD 1.1 and the v1 CSV format. `-f`/`--config` takes either
 format and detects it from the content, not the file name or URL suffix: a first non-whitespace byte of `{` or
-`[` selects JSON; anything else is parsed as v1 CSV. The same argument also accepts a
-`modiohub:<id>@<version>` reference to a custom Thing Model in your ModioHub Workspace (run `modpoll login` first
-unless the version is shared); a reference is always a Thing Model. `--config` is the only configuration
+`[` selects JSON; anything else is parsed as v1 CSV. `--config` is the only configuration
 argument; there are no format-specific flags.
 
 For JSON input, a top-level `@type` containing `tm:ThingModel` (a string or an array entry) selects TM

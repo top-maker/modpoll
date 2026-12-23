@@ -1,5 +1,6 @@
 import json
 import logging
+import os
 import signal
 import sys
 import threading
@@ -131,10 +132,6 @@ def process_mqtt_command(topic, payload, retained, topic_pattern, handlers):
     return success
 
 
-def _ask(prompt):
-    return input(prompt).strip().lower()
-
-
 def _ask_points(prompt, listed, taken=()):
     """The listed points the user names, asked again until every name is one of them."""
     while True:
@@ -169,12 +166,12 @@ def _ask_values(handler, report):
 
 
 def _finish_report(args, handler):
-    """Report the verification read, save the report, and upload it when asked.
+    """Report the verification read, save the report, and upload it with --upload.
 
     Failures are listed as the device answered them; a report with any, or
     with an identity point that does not match, is saved but never uploaded.
     On a terminal without --yes the points whose values agreed or were wrong,
-    the save location and the upload are asked interactively. The result is whether the report
+    and the save location are asked interactively. The result is whether the report
     can be uploaded.
     """
     try:
@@ -229,25 +226,21 @@ def _finish_report(args, handler):
                 flush=True,
             )
     if refused is not None:
-        print(
-            (
-                "A report can be uploaded only when every one of its points was read."
-                if not verification.all_read(report)
-                else "The device may be a different product, so the report cannot be uploaded."
-            ),
-            flush=True,
-        )
+        uploading = args.upload is not None
+        if not verification.all_read(report):
+            if uploading:
+                print(
+                    "A report can be uploaded only when every one of its points was read.",
+                    flush=True,
+                )
+        else:
+            print(
+                "The device may be a different product"
+                + (", so the report cannot be uploaded." if uploading else "."),
+                flush=True,
+            )
         return False
-    # --report includes the upload: interactive runs ask, --yes uploads without
-    # asking and therefore needs an existing sign-in.
-    upload = args.upload is not None or args.yes
-    confirmed = False
-    if not upload and sys.stdin.isatty():
-        upload = _ask("Upload this report to ModioHub? [y/N] ") in ("y", "yes")
-        confirmed = upload
-    if upload and not _upload(args, report, confirm=not confirmed):
-        return False
-    return True
+    return args.upload is None or _upload(args, report)
 
 
 def _ensure_login():
@@ -377,11 +370,10 @@ def _identify_product(args, report):
     return None
 
 
-def _upload(args, report, *, confirm=True):
+def _upload(args, report):
     """Show the report and, once the user agrees, upload it. Returns whether it was uploaded.
 
-    ``confirm`` is false when the caller already asked (a yes to the bare
-    ``--report`` upload question), or with ``--yes``.
+    ``--yes`` agrees in advance.
     """
     refused = verification.refusal(report)
     if refused is not None:
@@ -395,7 +387,7 @@ def _upload(args, report, *, confirm=True):
     if report is None:
         return False
     print("\nReport to upload:\n" + json.dumps(report, indent=2), flush=True)
-    if confirm and not args.yes:
+    if not args.yes:
         if not sys.stdin.isatty():
             logger.error("Add --yes to upload without being asked.")
             return False
@@ -449,6 +441,8 @@ def app(name="modpoll"):
 
     # parse args
     args = get_parser().parse_args()
+    if args.mqtt_pass is None:
+        args.mqtt_pass = os.environ.get("MODPOLL_MQTT_PASSWORD") or None
 
     print(
         f"\nModpoll v{__version__} - A New Command-line Tool for Modbus and MQTT\n",

@@ -8,6 +8,7 @@ import sys
 import urllib.parse
 import modpoll_wot
 import pytest
+import requests
 from pymodbus.exceptions import ModbusIOException
 from pymodbus.pdu import ExceptionResponse
 
@@ -187,7 +188,7 @@ def test_report_read_records_each_group_and_never_retries(
         "Group 3 of 3 (holding registers 20): no response.\n"
         "2 of 4 points in the report were read.\n"
     ) in out
-    assert "can be uploaded only when every one of its points" in out
+    assert "upload" not in out.lower()
     assert "Upload this report" not in out and "Continue?" not in out
 
 
@@ -316,11 +317,11 @@ def test_a_report_read_asks_each_group_once():
 
 
 def test_bare_report_interactively_saves_and_judges(monkeypatch, tmp_path, capsys):
-    """--report without FILE asks which values agreed or were wrong, where to save and whether to upload."""
+    """--report without FILE asks which values agreed or were wrong, and where to save."""
     path = write_model(tmp_path, three_group_model())
     monkeypatch.chdir(tmp_path)
-    # agreed; wrong; default name; do not upload
-    answers = iter(["ok1, refused", "silent", "", "n"])
+    # agreed; wrong; default name
+    answers = iter(["ok1, refused", "silent", ""])
     monkeypatch.setattr(sys.stdin, "isatty", lambda: True)
     monkeypatch.setattr("builtins.input", lambda prompt: next(answers))
     run_app(
@@ -345,7 +346,7 @@ def test_bare_report_interactively_saves_and_judges(monkeypatch, tmp_path, capsy
 
 
 def test_bare_report_uploads_after_a_yes(monkeypatch, tmp_path, capsys):
-    """A yes to the bare --report upload question shows the report and uploads it."""
+    """With --upload, a yes to the upload question shows the report and uploads it."""
     path = write_model(tmp_path, three_group_model())
     monkeypatch.chdir(tmp_path)
     answers = iter(["ok1", "", "", "y"])  # agreed; wrong; default name; upload
@@ -355,7 +356,7 @@ def test_bare_report_uploads_after_a_yes(monkeypatch, tmp_path, capsys):
     patch_upload(monkeypatch, uploaded)
     run_app(
         monkeypatch,
-        ["-f", str(path), "--tcp", "192.0.2.10", "--report"],
+        ["-f", str(path), "--tcp", "192.0.2.10", "--report", "--upload"],
         FakeClient(False, False),
     )
     assert uploaded["report"]["reportVersion"] == 6
@@ -416,14 +417,14 @@ def test_upload_only_without_a_terminal_names_a_file(monkeypatch, tmp_path, capl
 
 
 def test_report_yes_saves_the_default_file_and_uploads(monkeypatch, tmp_path, capsys):
-    """--report --yes is enough without a terminal: default file, then upload."""
+    """--report --upload --yes is enough without a terminal: default file, then upload."""
     path = write_model(tmp_path, three_group_model())
     monkeypatch.chdir(tmp_path)
     uploaded = {}
     patch_upload(monkeypatch, uploaded)
     run_app(
         monkeypatch,
-        ["-f", str(path), "--tcp", "192.0.2.10", "--report", "--yes"],
+        ["-f", str(path), "--tcp", "192.0.2.10", "--report", "--upload", "--yes"],
         FakeClient(False, False),
     )
     (saved,) = tmp_path.glob("report-*.json")
@@ -447,13 +448,38 @@ def test_report_yes_without_a_login_fails_instead_of_signing_in(
     with pytest.raises(SystemExit) as exit_info:
         run_app(
             monkeypatch,
-            ["-f", str(path), "--tcp", "192.0.2.10", "--report", "--yes"],
+            ["-f", str(path), "--tcp", "192.0.2.10", "--report", "--upload", "--yes"],
             FakeClient(False, False),
         )
     assert exit_info.value.code == 1
     assert "Sign in to" in caplog.text
     # The report is kept locally even though the upload did not run.
     assert list(tmp_path.glob("report-*.json"))
+
+
+@pytest.mark.parametrize(
+    "arguments, terminal",
+    [(["--report"], True), (["--report", "r.json", "--yes"], False)],
+)
+def test_report_without_upload_never_contacts_a_server(
+    monkeypatch, tmp_path, capsys, arguments, terminal
+):
+    path = write_model(tmp_path, three_group_model())
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(sys.stdin, "isatty", lambda: terminal)
+    answers = iter(["", "", ""])  # agreed; wrong; default name
+    monkeypatch.setattr("builtins.input", lambda prompt: next(answers))
+
+    def refuse(*args, **kwargs):
+        raise AssertionError("a server was contacted")
+
+    monkeypatch.setattr(requests.sessions.Session, "request", refuse)
+    run_app(
+        monkeypatch,
+        ["-f", str(path), "--tcp", "192.0.2.10", *arguments],
+        FakeClient(False, False),
+    )
+    assert "upload" not in capsys.readouterr().out.lower()
 
 
 def test_bare_report_without_a_terminal_names_a_file(monkeypatch, tmp_path, caplog):
@@ -498,7 +524,7 @@ def expected_values(report):
 
 def test_an_empty_answer_changes_nothing(monkeypatch, tmp_path):
     report, _ = read_on_a_terminal(
-        monkeypatch, tmp_path, ["", "", "n"], "--confirm", "ok1", "--reject", "ok2"
+        monkeypatch, tmp_path, ["", ""], "--confirm", "ok1", "--reject", "ok2"
     )
     assert expected_values(report) == {
         "ok1": "confirmed",
@@ -512,14 +538,14 @@ def test_an_empty_answer_changes_nothing(monkeypatch, tmp_path):
 def test_an_answer_that_names_no_listed_value_is_asked_again(
     monkeypatch, tmp_path, capsys, answer
 ):
-    report, prompts = read_on_a_terminal(monkeypatch, tmp_path, [answer, "", "", "n"])
+    report, prompts = read_on_a_terminal(monkeypatch, tmp_path, [answer, "", ""])
     assert set(expected_values(report).values()) == {"unchecked"}
     assert prompts[0] == prompts[1]
     assert "Type names from the list" in capsys.readouterr().out
 
 
 def test_a_point_cannot_agree_and_be_wrong(monkeypatch, tmp_path, capsys):
-    report, _ = read_on_a_terminal(monkeypatch, tmp_path, ["ok1", "ok1", "ok2", "n"])
+    report, _ = read_on_a_terminal(monkeypatch, tmp_path, ["ok1", "ok1", "ok2"])
     assert expected_values(report)["ok1"] == "confirmed"
     assert expected_values(report)["ok2"] == "rejected"
     assert "Type names from the list" in capsys.readouterr().out
@@ -592,7 +618,7 @@ def test_identity_points_are_compared_on_this_computer(
     with pytest.raises(SystemExit) as exit_info:
         run_app(
             monkeypatch,
-            ["-f", str(path), "--tcp", "x", "--report", "r.json", "--yes"],
+            ["-f", str(path), "--tcp", "x", "--report", "r.json", "--upload", "--yes"],
             FakeClient(False, False),
         )
         raise SystemExit(0)

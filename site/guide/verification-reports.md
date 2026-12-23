@@ -5,7 +5,8 @@ Verification reports are experimental: the report, its schema and the choice of 
 Adding `--report` to a normal read checks on real hardware that Modbus communication with a Thing Model works. It
 does not test the functions of the device. modpoll reads a small set of points once, read-only, without retries and
 with a timeout of at most 10 seconds, so a lost request is a result and not something to repeat. `--report FILE`
-writes the verification report (`-` prints it); a bare `--report` also asks where to save and whether to upload:
+writes the verification report (`-` prints it); a bare `--report` asks where to save. The report stays on your
+computer: `--report` does not send it anywhere.
 
 ```sh
 modpoll --config examples/modsim.tm.json --tcp 192.168.1.20 --unit-id 3 --points input_reg01,holding_reg01 --report report.json
@@ -85,7 +86,7 @@ modpoll --config meter.tm.json --tcp 192.168.1.20 --report report.json --confirm
 ```
 
 A point cannot be named with both options. When the read of a named point fails, the report is still written
-with that point `unchecked`, modpoll says that it was not judged, and the exit code is 1. `--yes` confirms no value. The
+with that point `unchecked`, modpoll says that it was not judged, and the exit code is 1. The
 former `--confirm all` is removed: name each point you compared.
 
 When a read fails, modpoll lists each failed block as the device answered it, without guessing why:
@@ -104,33 +105,7 @@ Groups 2-8 of 8: not tried.
 0 of 32 points in the report were read.
 ```
 
-## Upload to ModioHub
+## Exit code
 
-Only a report whose points were all read and whose identity points match can be uploaded. Any other report is saved
-for your own checks or a catalog request, and `--upload` refuses it without contacting ModioHub. The exit code is 1
-unless the report can be uploaded. A server may refuse a report that does not list every point of the model, or
-one that does not accept schema 6 yet; modpoll then shows the refusal and keeps the file. A report saved by an
-older modpoll is not uploaded: read the device again.
-
-ModioHub identifies the product from the model fingerprint. When it does not know the model, modpoll names the
-product whose baseline Thing Model holds all of the report's points, or lets you choose one from the matched
-products or a search, and otherwise prints a prefilled catalog request.
-
-`modpoll --config ... --upload` shows the report and, after you confirm (or with `--yes`), uploads it. Without a
-login the sign-in flow starts right there:
-
-```sh
-modpoll --config modiohub:k3x9f2m7q4a8n5bd@latest --tcp 192.168.1.20 --upload
-```
-
-## Sign in to ModioHub
-
-`modpoll login` (or `modsim login`) signs in with your browser: it prints a code and an address (and opens the
-address where a browser can open), you confirm the code there, and the 7-day tool session is kept in a file only
-you can read (`~/.config/modiohub/credentials.json`, or `%APPDATA%\modiohub` on Windows). Both tools use the same
-file, so signing in with either signs in both. `MODIOHUB_TOKEN` in the environment replaces the file for scripts,
-`MODIOHUB_URL` selects another server, and `login` and `logout` take `--server URL` for the same. `logout` forgets
-the login on this computer; revoke the session in your ModioHub settings to end it on the server.
-
-Once signed in, `--config modiohub:<id>@<version>` (the version is a number or `latest`) reads one of your custom
-Thing Models. A shared one needs no login. Verifying it names the Workspace model in the report.
+The exit code is 1 when a point of the report was not read or an identity point does not match. The report is still
+written.
