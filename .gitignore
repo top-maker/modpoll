@@ -1,3 +1,6 @@
 /site/_build/
 .env.worktree
 __pycache__/
+
+# npm packages of the JavaScript checker and interop tools
+node_modules/
