@@ -3,7 +3,7 @@
   "source_sha256": "2f2f012baa94b25c2a0c239f2ac5764abb265c08ad9ddab885244cde9c593760",
   "generator": {
     "package": "modpoll-wot",
-    "version": "0.7.0a4"
+    "version": "0.8.0a1"
   },
   "instance": {
     "host": "127.0.0.1",

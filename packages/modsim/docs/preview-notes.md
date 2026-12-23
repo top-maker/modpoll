@@ -1,4 +1,24 @@
-# Modsim 2.0.0a17 preview
+# Modsim 2.0.0a18 preview
+
+Modsim 2.0.0a18 pins modpoll-wot 0.8.0a1, which defines profile 1.0 of the Thing Model format. The simulator itself serves the
+same values as before, but **documents need changes.**
+
+**Known gap:** the Thing Models that [Open Modbus Catalog](https://github.com/top-maker/open-modbus-catalog) has now
+still carry the identifiers of profile 0.2, so this preview refuses them until the catalog publishes its changed ones. Until
+then, make the two replacements below in a copy, or stay on 2.0.0a17.
+
+Every Thing Model and Thing Description needs two new identifiers:
+
+- `"modpoll:version": "1.0"` instead of `"0.2"`;
+- in `@context`, `"modpoll": "https://w3id.org/modpoll/vocab#"` instead of the old address.
+
+An old document is refused with a message that names both. Fingerprints stay the same. Documents with the codecs
+`bool`, `bool8` or `bool16`, unknown `modpoll:` fields, or a multiplier of more than 15 significant digits need more
+changes: see [What changed and what you must do](https://github.com/top-maker/modpoll/blob/modpoll-wot-v0.8.0a1/packages/modpoll-wot/CONTRACT.md#what-changed-and-what-you-must-do).
+CSV configurations are not affected.
+Simulation data for a point that you replace by `modpoll:bit` points has to use the new names.
+
+## Modsim 2.0.0a17 preview
 
 Modsim 2.0.0a17 pins modpoll-wot 0.7.0a4. Every request it makes to ModioHub or to a model or data link identifies
 the tool as `modsim/<version> (+https://github.com/top-maker/modpoll)`. It changes nothing in the simulator.

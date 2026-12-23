@@ -2,7 +2,7 @@
 
 This contract says what modpoll-wot promises, what is experimental and what an upgrade requires. modpoll-wot
 executes only Thing Models and Thing Descriptions of profile 1.0: they declare `"modpoll:version": "1.0"` and bind
-the `modpoll` prefix in `@context` to the address in the [migration table](#coming-preview). Other versions, and
+the `modpoll` prefix in `@context` to the address in the [migration table](#080a1). Other versions, and
 documents without one, are rejected by model loading, instantiation, export and executable validation.
 Standard-only TM/TD schema validation is separate and does not promise execution. [profile.md](profile.md)
 describes the mappings and the API.
@@ -65,7 +65,7 @@ for 6 months, and nothing else. modpoll 1.x is treated the same way after modpol
 
 ## What changed and what you must do
 
-### Coming preview
+### 0.8.0a1
 
 Compared with modpoll-wot 0.7.0a4. Releases built on 0.7.0a4 refuse profile 1.0, so update your documents together
 with modpoll-wot, modpoll and modsim. After the changes, check each document with
