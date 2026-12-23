@@ -88,9 +88,8 @@ including ignoring word order; they are not portable scalar Modbus mappings.
 Property schemas are retained in immutable `Model.properties_json` for consumers.
 This does not invent manufacturer ranges, generate simulator state, enforce
 business ranges on live samples or add inverse engineering-value writes. No
-scheduler, cache or waveform is implied. Unsupported pollingTime/timeout execution,
-inheritance, optional members, imports, root operations and non-nosec security
-fail explicitly. These are defined subset limits, not silent fallback behavior.
+scheduler, cache or waveform is implied. The features that this profile does not
+support are [refused](#unsupported-features), never silently ignored.
 
 ### Multiplier
 
@@ -144,15 +143,24 @@ such as `/properties/power/forms/0/modpoll:scale: unsupported field`.
 | Anywhere else, at any depth, such as a property, its `items` or a security definition | No `modpoll:` or `modv:` field |
 
 Any other field outside Forms and read blocks is accepted when the W3C schemas accept it, and never affects a
-reading. The exceptions are features that this profile does not support: a non-empty `actions`, `events`, `links`,
-`forms`, `uriVariables`, `base`, `tm:optional` or `tm:extends` in the root, an import with `tm:ref` at any depth, and
-any security scheme other than `nosec`, also in a definition that nothing uses, are refused. The content of
+reading. The exceptions are the [unsupported features](#unsupported-features). The content of
 [`modpoll:info`](#remarks) is not checked. The keys directly inside `properties`, `securityDefinitions`, `schemaDefinitions` and `uriVariables`
 are names, not fields, so any prefix is allowed there. A property name has 1 to 128 characters, counted as
 Unicode code points. JavaScript's `length` counts UTF-16 units instead; use `[...name].length` there.
 
-The names `modpoll:valueOffset`, `modpoll:multiplierRegister` and `modpoll:invalidValues` are reserved for later
-versions of the format and refused until then.
+### Unsupported features
+
+A document that uses one of these features is refused. The last column names the rule of the
+[rejection vectors](#rejection-vectors) that shows it; every field here has at least one vector.
+
+| Feature | Fields | Rule |
+| --- | --- | --- |
+| Operations, links and defaults of the whole document, when not empty | `actions`, `events`, `links`, `forms`, `uriVariables`, `base` in the root | `root-feature` |
+| Optional members and inheritance, when not empty | `tm:optional`, `tm:extends` in the root | `root-feature` |
+| Imports | `tm:ref` at any depth | `import` |
+| Security other than `nosec`, also in a definition that nothing uses | `securityDefinitions` | `security-scheme` |
+| Polling time and timeout of a Form | `modv:pollingTime`, `modv:timeout` | `unknown-field` |
+| Names [reserved](#reserved-keys) for later versions of the format | `modpoll:valueOffset`, `modpoll:multiplierRegister`, `modpoll:invalidValues` | `reserved-field` |
 
 ## Remarks
 

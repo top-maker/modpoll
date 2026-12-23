@@ -3,6 +3,7 @@
 from copy import deepcopy
 import json
 from pathlib import Path
+import re
 
 import pytest
 
@@ -128,3 +129,24 @@ def test_each_vector_is_rejected_by_its_rule(vector, instance):
 
 def test_every_rule_has_a_vector():
     assert {vector["rule"] for vector in VECTORS["vectors"]} == {*ANSWERS, "schema"}
+
+
+def unsupported_features():
+    """The (rule, field) pairs of the table "Unsupported features" in profile.md."""
+    text = (Path(__file__).parents[1] / "profile.md").read_text(encoding="utf-8")
+    section = text.split("\n### Unsupported features\n")[1].split("\n#")[0]
+    rows = [line.split("|") for line in section.splitlines() if line.startswith("|")][2:]
+    return [
+        (rule.strip(" `"), field)
+        for _, _, fields, rule, _ in rows
+        for field in re.findall(r"`([^`]+)`", fields)
+    ]
+
+
+@pytest.mark.parametrize("rule, field", unsupported_features())
+def test_every_field_the_profile_calls_unsupported_has_a_vector(rule, field):
+    assert any(
+        vector["rule"] == rule
+        and any(field in operation["path"].split("/") for operation in vector["patch"])
+        for vector in VECTORS["vectors"]
+    )
