@@ -7,7 +7,7 @@ v1 CSV. ``kind`` lets a caller assert the JSON document kind; the CLI relies
 on detection instead.
 """
 
-from modpoll_wot import PROFILE_VERSION, AcquisitionError, loads_model
+from modpoll_wot import AcquisitionError, loads_model
 
 from .wot_config import create_devices, read_payload
 
@@ -53,12 +53,6 @@ def load_devices(
             if kind is not None and "document kind disagrees" in str(exc):
                 raise ConfigUsageError(str(exc)) from exc
             raise
-        # Enforce application policy even with an older, exactly pinned wheel.
-        if model.profile_version != PROFILE_VERSION:
-            raise ValueError(
-                "unsupported executable profile; "
-                f"expected modpoll:version '{PROFILE_VERSION}'"
-            )
         return create_devices(model), model
     if kind is not None:
         document = "Thing Model" if kind == "tm" else "Thing Description"

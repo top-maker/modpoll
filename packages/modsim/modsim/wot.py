@@ -3,7 +3,7 @@
 import json
 from typing import Any
 
-from modpoll_wot import PROFILE_VERSION, parse_model, parse_parameters
+from modpoll_wot import parse_model, parse_parameters
 from pymodbus.constants import ExcCodes
 from pymodbus.simulator import DataType, SimData, SimDevice
 
@@ -33,8 +33,8 @@ def configure(args: Any) -> SimDevice:
             unit_id=args.unit_id,
             parameters=parse_parameters(args.param),
         )
-    if model.profile_version != PROFILE_VERSION or model.properties_json is None:
-        raise ValueError(f"configured simulation requires profile {PROFILE_VERSION}")
+    if model.properties_json is None:
+        raise ValueError("configured simulation requires property schemas")
     schemas = json.loads(model.properties_json)
     overrides: dict[str, Any] = parse_parameters(args.initial)
     if overrides.keys() - schemas.keys():

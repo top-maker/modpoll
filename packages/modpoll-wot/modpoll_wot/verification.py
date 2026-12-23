@@ -13,6 +13,7 @@ from .acquisition import AcquisitionError, multiplier_text
 from .loading import _loads_document
 from .profile import instantiate
 from .readings import ReadingTag, parse_reading_tags
+from .validation import json_pointer
 
 FINGERPRINT_VERSION = "pf1"
 MODEL_FINGERPRINT_VERSION = "mf1"
@@ -186,9 +187,7 @@ def validate_report(report, *, model: bytes | None = None):
         raise ReportError(f"/reportVersion: unsupported report version {version!r}")
     error = next(_report_validator().iter_errors(report), None)
     if error is not None:
-        path = "/" + "/".join(
-            str(p).replace("~", "~0").replace("/", "~1") for p in error.absolute_path
-        )
+        path = json_pointer(*error.absolute_path) or "/"
         raise ReportError(f"{path}: {error.message}")
     try:
         date.fromisoformat(report["date"])
