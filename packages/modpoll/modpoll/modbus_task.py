@@ -11,7 +11,7 @@ from typing import List, Optional, Tuple
 
 import requests
 from prettytable import PrettyTable
-from modpoll_wot import type_width
+from modpoll_wot import scaled_value, type_width
 from pymodbus.client import ModbusSerialClient, ModbusTcpClient, ModbusUdpClient
 from pymodbus.exceptions import ModbusException
 from pymodbus.framer import FramerType
@@ -464,6 +464,7 @@ class Point:
         rw: str,
         unit: str,
         scale: Optional[Decimal | float],
+        value_offset: Optional[Decimal] = None,
     ):
         self.device = device
         self.name = point_name
@@ -494,6 +495,7 @@ class Point:
         # separately, because that is the form the profile contract uses to
         # map an engineering value back to its raw register value.
         self.scale, self.exact_multiplier = _multiplier(scale)
+        self.value_offset = value_offset
         self.val = None
         self.raw_val = None
         self.last_val = None
@@ -509,7 +511,9 @@ class Point:
 
     def update_value(self, v, valid=True):
         self.raw_val = v
-        if self.scale is not None and not isinstance(v, bool):
+        if self.value_offset is not None and type(v) in (int, float):
+            v = scaled_value(v, self.exact_multiplier, self.value_offset)
+        elif self.scale is not None and not isinstance(v, bool):
             try:
                 v = v * float(self.scale)
             except (ValueError, TypeError):
@@ -791,6 +795,7 @@ class ModbusHandler:
             dtype=point.dtype,
             raw=point.raw_val,
             multiplier=point.exact_multiplier,
+            offset=point.value_offset,
         )
 
     def warn_truncated(self, point, rendered) -> None:
@@ -800,12 +805,14 @@ class ModbusHandler:
         scaled value that no longer names its raw register value silently
         changes what a replay serves.
         """
-        if self.precision is None or point.exact_multiplier is None:
+        if self.precision is None or (
+            point.exact_multiplier is None and point.value_offset is None
+        ):
             return
         raw = point.raw_val
         if raw is None or isinstance(raw, bool) or not isinstance(raw, int):
             return
-        if names_same_raw(rendered, raw, point.exact_multiplier):
+        if names_same_raw(rendered, raw, point.exact_multiplier, point.value_offset):
             return
         key = (point.device.name, point.name)
         if key in self._truncation_warned:

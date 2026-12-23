@@ -74,6 +74,7 @@ RTU/UDP URLs. A bound TCP instance cannot silently become serial/UDP.
 | Form field | Meaning |
 | --- | --- |
 | `modpoll:multiplier` | Number or decimal string, see [multiplier](#multiplier); engineering = raw × multiplier, including zero/negative values |
+| `modpoll:valueOffset` | Number or decimal string, see [value offset](#value-offset); engineering = raw × multiplier + offset |
 | `modpoll:bit` | Bit 0–15 of raw xsd:unsignedShort; boolean property |
 | `modpoll:codec` | float16, with raw xsd:hexBinary |
 | `modpoll:byteLength` | Exact UTF-8 capacity when different from the full register span; bytes, not characters |
@@ -104,6 +105,36 @@ rounding.
 A JSON number stands for the double that a JSON parser returns. Its digits are those of the shortest decimal that
 gives the same double, which is what `String(value)` in JavaScript and `repr(value)` in Python write. A string is
 never converted to a double for these checks or for a fingerprint.
+
+### Value offset
+
+`modpoll:valueOffset` is a constant that is added after the multiplier: value = raw × multiplier + offset. Without a
+multiplier, the multiplier is 1. For a temperature in steps of 0.1 °C where 1000 means 0 °C, write:
+
+```json
+"modpoll:multiplier": "0.1",
+"modpoll:valueOffset": "-100"
+```
+
+The raw value 1200 is then 20.0 °C, and 800 is −20.0 °C.
+
+- The offset is written like the multiplier, with the same [limits](#multiplier). It may be negative.
+- It is allowed on Forms of numeric points. It is refused on strings, booleans and single bits, also when it is zero,
+  and outside Forms.
+- A property of type `integer` needs an integral multiplier and an integral offset.
+- The read and the write Form of a property need the same offset. It is compared as a number, and a missing offset
+  is zero.
+- An offset of zero has no effect, and the point keeps the fingerprint it has without the field.
+
+For an integer raw type the value is calculated exactly in decimal and then converted once: to an integer when the
+multiplier and the offset are integral, and otherwise to the nearest double. For a floating-point raw type both steps
+use double precision: the raw value times the double of the multiplier, then plus the double of the offset.
+
+`minimum`, `maximum`, `const` and simulation data are values after the offset. Writes to registers stay raw.
+
+A double holds 15 to 17 digits. When a 64-bit integer with a decimal multiplier or offset, or a floating-point
+register that is very small next to the offset, needs more digits, several raw values have the same value.
+A simulator then serves one of them.
 
 ### Bits of a register
 
@@ -160,7 +191,7 @@ A document that uses one of these features is refused. The last column names the
 | Imports | `tm:ref` at any depth | `import` |
 | Security other than `nosec`, also in a definition that nothing uses | `securityDefinitions` | `security-scheme` |
 | Polling time and timeout of a Form | `modv:pollingTime`, `modv:timeout` | `unknown-field` |
-| Names [reserved](#reserved-keys) for later versions of the format | `modpoll:valueOffset`, `modpoll:multiplierRegister`, `modpoll:invalidValues` | `reserved-field` |
+| Names [reserved](#reserved-keys) for later versions of the format | `modpoll:multiplierRegister`, `modpoll:invalidValues` | `reserved-field` |
 
 ## Remarks
 
@@ -266,7 +297,7 @@ swapping. Word order has no effect on a single register.
 Supported targets include 16/32-bit integers, 32/64-bit floats and scalar booleans.
 Four read byte/word orders are verified. Multiword mixed-order writes are rejected
 because this client cannot encode them correctly. Strings, arrays, 64-bit integers,
-custom codecs, bit extraction and multipliers fail by property name rather than
+custom codecs, bit extraction, multipliers and value offsets fail by property name rather than
 being stripped or misrepresented. Project TD output retains those semantics.
 No HTTP/cache endpoint is declared without an actual service.
 
@@ -291,7 +322,7 @@ physical bit offsets, parameters and external read/write round trips.
 Addresses are zero-based and quantities count the registers or bits read by
 the individual Form. Read function codes are null for write-only points.
 A writable flag records access without inferring a write function code.
-Multipliers are decimal strings when present. Each readable row carries its
+Multipliers and value offsets are decimal strings when present; an offset of zero is null. Each readable row carries its
 point fingerprint; write-only rows carry null.
 
 ## Point and model fingerprints
@@ -320,6 +351,7 @@ reduced to this canonical object:
 | `modv:mostSignificantByte`, `modv:mostSignificantWord` | From the Form, defaulting to true |
 | `modpoll:codec`, `modpoll:bit`, `modpoll:bitPacking` | Only when present |
 | `modpoll:multiplier` | Only when present, as a plain decimal string (`0.1`, `-2.5`, `100`, `0`): no exponent, plus sign or superfluous zeros, one digit before a decimal point, and no sign for zero |
+| `modpoll:valueOffset` | Only when present and not zero, as a plain decimal string like the multiplier |
 | `modpoll:byteLength` | Always for `xsd:string`, filled with the full span capacity by default; never otherwise |
 
 The fingerprint is `pf1:` followed by the lowercase SHA-256 hex digest of the
@@ -347,12 +379,11 @@ this model from its text: a tool that writes the file again may change them.
 
 ### Reserved keys
 
-Three Form fields are reserved for later versions of the format, and every document that uses one is refused today.
+Two Form fields are reserved for later versions of the format, and every document that uses one is refused today.
 Their place in the canonical object is already fixed, so that they cannot change an existing fingerprint:
 
 | Form field | Later meaning | Value in the canonical object |
 | --- | --- | --- |
-| `modpoll:valueOffset` | Constant added after the multiplier | A plain decimal string, written like `modpoll:multiplier`; an offset of zero is left out |
 | `modpoll:multiplierRegister` | Register, or some of its bits, that decides the factor: it holds the factor, its power of ten, or a code for which a table in the field gives the factor | An object with the register's own canonical mapping and how it is used, including such a table; never a property name, because names do not contribute |
 | `modpoll:invalidValues` | Raw values that mean "no value" | The register bytes as received, in lower-case hexadecimal, as a sorted list without duplicates |
 
@@ -360,21 +391,7 @@ With `modpoll:multiplierRegister` the value is always in the fixed unit that the
 seconds: a code decides only the factor, never the unit. A code that is not in the table gives no value. How the
 table is written is not decided yet.
 
-Each example is the canonical object of a signed 16-bit register, shown with line breaks. With an offset of −40:
-
-```json
-{
-  "modpoll:multiplier": "0.1",
-  "modpoll:valueOffset": "-40",
-  "modv:address": 10,
-  "modv:entity": "HoldingRegister",
-  "modv:mostSignificantByte": true,
-  "modv:mostSignificantWord": true,
-  "modv:quantity": 1,
-  "modv:type": "xsd:short",
-  "type": "number"
-}
-```
+Each example is the canonical object of a signed 16-bit register, shown with line breaks.
 
 With a power of ten in register 11. The names `mapping` and `use` inside the object are only an illustration; the
 version that adds the field defines them:
@@ -437,13 +454,22 @@ disappear when JSON is parsed outside Python: duplicate object keys, and an inte
 
 `tests/fixtures/conformance.acceptances.json` lists documents that must be accepted, as patches of the same kind
 applied to the same model; `case` only names the vector. Each patched document keeps the model fingerprint and
-every point fingerprint in the file named by `fingerprints`. Two optional fields say what else to expect:
+every point fingerprint in the file named by `fingerprints`, except where an optional field says otherwise:
 
-- `points`: the fingerprints of the properties that the patch adds, or null for a write-only property.
+- `points`: the fingerprints of the properties that the patch adds or changes, or null for a write-only property.
+- `fingerprint`: the model fingerprint, when the patch changes it.
 - `readings`: the reading tags of all readable points, each with `reading`, `group` and `channel`. Without this
   field no readable point has a tag.
 
 An implementation that exports documents must also copy `modpoll:info` unchanged in these vectors.
+
+### Raw values and results
+
+`tests/fixtures/value-offset.values.json` lists raw values with their results. Each vector has the raw type as `type`,
+the `multiplier` and the `offset` as written in the Form, or null for an absent field, and `values`: pairs of a raw value
+and its result. All numbers are strings, so that no JSON parser rounds them. The result for an integer raw type is the
+exact decimal, before its conversion to a double. The result for `xsd:float` and `xsd:double` is the shortest decimal of
+the double.
 
 ## Verification reports
 
@@ -494,7 +520,7 @@ with the constant on the local computer and reports only the result, so the
 value read never leaves the computer. `identity_result(const, value)`
 applies JSON Schema `const` equality: numbers compare by value (`137` equals
 `137.0`), booleans never equal numbers, and strings compare exactly, so a value
-with a multiplier or a float raw type should not be an identity point.
+with a multiplier, a decimal offset or a float raw type should not be an identity point.
 Every successfully read identity point carries `identity` and `const`, the
 constant of the Thing Model (never the value read), and no other point does; a
 failed read carries neither. A report with a `mismatch` was read on different
@@ -621,12 +647,16 @@ referenced name must be a property of the model. Snapshots are instance data:
 they stay on the user's computer and are never part of a catalog, Thing Model
 or verification report.
 
-`scaled_raw(value, multiplier)` returns the raw integer behind a scaled value.
+`exact_value(raw, multiplier, offset)` returns raw × multiplier + offset: the exact `Decimal` for an integer, and a
+float in double precision for a float. `scaled_value` takes the same arguments and returns the number that Modpoll shows
+for a point with an offset. `exact_raw(value, multiplier, offset)` is the opposite direction, as an exact `Fraction`.
+
+`scaled_raw(value, multiplier, offset)` returns the raw integer behind a scaled value; the offset is optional.
 It accepts the raw integer times the multiplier as an exact decimal (`230.1`
 with `0.1`) or exactly the float Modpoll computes, `float(raw) *
 float(multiplier)` (`230.10000000000002` with `0.1`), and rejects everything
 else without a tolerance threshold, so any value Modpoll exports can be served
-again unchanged.
+again unchanged. With an offset, the float it accepts is the double nearest to the exact value.
 
 `modpoll-wot validate DATA --kind data` checks a data document or snapshot.
 

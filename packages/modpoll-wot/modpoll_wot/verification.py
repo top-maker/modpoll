@@ -9,7 +9,7 @@ import json
 
 from jsonschema import Draft202012Validator
 
-from .acquisition import AcquisitionError, multiplier_text
+from .acquisition import AcquisitionError, decimal_text
 from .loading import _loads_document
 from .profile import instantiate
 from .readings import ReadingTag, parse_reading_tags
@@ -25,6 +25,7 @@ OPTIONAL_FIELDS = (
     "modpoll:codec",
     "modpoll:bit",
     "modpoll:multiplier",
+    "modpoll:valueOffset",
     "modpoll:bitPacking",
 )
 
@@ -66,7 +67,11 @@ def canonical_point(prop):
         if key in form:
             point[key] = form[key]
     if "modpoll:multiplier" in point:
-        point["modpoll:multiplier"] = multiplier_text(point["modpoll:multiplier"])
+        point["modpoll:multiplier"] = decimal_text(point["modpoll:multiplier"])
+    if "modpoll:valueOffset" in point:
+        offset = decimal_text(point.pop("modpoll:valueOffset"))
+        if offset != "0":
+            point["modpoll:valueOffset"] = offset
     if raw == "xsd:string":
         bits = form["modv:entity"] in ("Coil", "DiscreteInput")
         quantity = form["modv:quantity"]

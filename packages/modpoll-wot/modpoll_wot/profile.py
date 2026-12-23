@@ -2,6 +2,7 @@
 
 import copy
 from dataclasses import replace
+from decimal import Decimal
 import json
 import re
 
@@ -11,7 +12,7 @@ from .acquisition import (
     PROFILE_VERSION,
     AcquisitionError,
     Group,
-    multiplier_text,
+    decimal_text,
     type_width,
     validate_member,
 )
@@ -149,6 +150,23 @@ def _codec(form, prop, count, bits, path):
     return dtype, scalar
 
 
+def _value_offset(form, prop, dtype, scalar, field):
+    """Return the offset of a Form as a Decimal, or None when it is absent or zero."""
+    if "modpoll:valueOffset" not in form:
+        return None
+    if scalar or dtype.startswith(("bool", "string")):
+        raise AcquisitionError(f"{field}: only a numeric point may have an offset")
+    try:
+        offset = Decimal(decimal_text(form["modpoll:valueOffset"]))
+    except AcquisitionError as exc:
+        raise AcquisitionError(f"{field}: {exc}") from None
+    if prop.get("type") == "integer" and offset != offset.to_integral_value():
+        raise AcquisitionError(
+            f"{field}: a property of type integer needs an integral offset"
+        )
+    return offset or None
+
+
 def _validate_media(form, prop, dtype, scalar, bits, endian, path):
     """Accept explicit binary parameters only when they match the raw mapping."""
     media = form.get("contentType", "application/octet-stream")
@@ -166,7 +184,12 @@ def _validate_media(form, prop, dtype, scalar, bits, endian, path):
         prop.get("type") == "array"
         or any(
             key in form
-            for key in ("modpoll:codec", "modpoll:bit", "modpoll:multiplier")
+            for key in (
+                "modpoll:codec",
+                "modpoll:bit",
+                "modpoll:multiplier",
+                "modpoll:valueOffset",
+            )
         )
         or (bits and not native_bit)
         or (not native_bit and dtype not in TYPES.values())
@@ -302,7 +325,7 @@ def instantiate(document, *, host=None, port=None, unit_id=None, parameters=None
         raise AcquisitionError("port: expected integer between 1 and 65535")
     if host is not None:
         _authority(host, 502 if port is None else port)
-    metadata, declared_endpoint = {}, None
+    metadata, value_offsets, declared_endpoint = {}, {}, None
     declared_unit = None
     properties = td.get("properties", {})
     if not properties:
@@ -365,12 +388,16 @@ def instantiate(document, *, host=None, port=None, unit_id=None, parameters=None
             dtype, scalar = _codec(form, prop, count, bits, path)
             if "modpoll:multiplier" in form:
                 try:
-                    multiplier_text(form["modpoll:multiplier"])
+                    decimal_text(form["modpoll:multiplier"])
                 except AcquisitionError as exc:
                     field = json_pointer(
                         "properties", name, "forms", index, "modpoll:multiplier"
                     )
                     raise AcquisitionError(f"{field}: {exc}") from None
+            offset_field = json_pointer(
+                "properties", name, "forms", index, "modpoll:valueOffset"
+            )
+            value_offset = _value_offset(form, prop, dtype, scalar, offset_field)
             _validate_media(form, prop, dtype, scalar, bits, endian, path)
             allowed = ([] if prop.get("writeOnly") else ["readproperty"]) + (
                 [] if prop.get("readOnly") else ["writeproperty"]
@@ -395,7 +422,11 @@ def instantiate(document, *, host=None, port=None, unit_id=None, parameters=None
             )
             if mapping is not None and mapping != current:
                 raise AcquisitionError(f"{path}: read/write Forms disagree")
-            mapping = current
+            if mapping is not None and value_offsets[name] != value_offset:
+                raise AcquisitionError(
+                    f"{offset_field}: the read and the write Form need the same offset"
+                )
+            mapping, value_offsets[name] = current, value_offset
             form["modv:address"], form["modv:quantity"] = address, count
             bound_forms.append(form)
         if ops_seen != set(allowed):
@@ -440,6 +471,7 @@ def instantiate(document, *, host=None, port=None, unit_id=None, parameters=None
             scalar=scalar,
             count=count,
             path=f"/properties/{name}",
+            value_offset=value_offsets[name],
         )
         for form in forms:
             if "modv:unitID" in form:
@@ -536,6 +568,9 @@ def export_td(document, *, target="project", **instance):
         for member in group.members:
             name = member.property
             prop = td["properties"][name]
+            if any("modpoll:valueOffset" in form for form in prop["forms"]):
+                failures.append(f"{name} (modpoll:valueOffset)")
+                continue
             native_bit = (
                 member.physical_bits and member.scalar and member.data_type == "bool"
             )

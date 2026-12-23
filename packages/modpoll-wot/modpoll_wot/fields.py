@@ -9,7 +9,7 @@ from .validation import json_pointer
 INFO = "modpoll:info"
 MAX_INFO_BYTES = 16384
 ROOT_FIELDS = ("modpoll:version", "modpoll:acquisition", INFO)
-RESERVED = ("modpoll:valueOffset", "modpoll:multiplierRegister", "modpoll:invalidValues")
+RESERVED = ("modpoll:multiplierRegister", "modpoll:invalidValues")
 # Codecs of profile 0.2 that are no longer part of the format.
 REMOVED_CODECS = ("bool", "bool8", "bool16")
 # Fields whose keys are names chosen by the author, not fields.

@@ -52,6 +52,11 @@ def project_point_table(payload: bytes) -> list[dict]:
                         if member.multiplier is not None
                         else None
                     ),
+                    "value_offset": (
+                        f"{member.value_offset:f}"
+                        if member.value_offset is not None
+                        else None
+                    ),
                     "unit": member.unit,
                     "fingerprint": fingerprint(point) if point else None,
                 }
