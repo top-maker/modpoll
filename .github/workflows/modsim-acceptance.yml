@@ -47,10 +47,11 @@ jobs:
         env:
           MODSIM_CATALOG_PLATFORM: '1'
         run: |
-          mkdir -p "$RUNNER_TEMP/cli-acceptance/tests" "$RUNNER_TEMP/cli-acceptance/examples" "$RUNNER_TEMP/cli-acceptance/tools"
+          mkdir -p "$RUNNER_TEMP/cli-acceptance/tests/fixtures" "$RUNNER_TEMP/cli-acceptance/examples" "$RUNNER_TEMP/cli-acceptance/tools"
           cp tools/fetch-models.py "$RUNNER_TEMP/cli-acceptance/tools/"
-          cp tests/test_catalog_platform.py "$RUNNER_TEMP/cli-acceptance/tests/"
+          cp tests/test_catalog_platform.py tests/test_control.py tests/ports.py "$RUNNER_TEMP/cli-acceptance/tests/"
+          cp -R tests/fixtures/io-module "$RUNNER_TEMP/cli-acceptance/tests/fixtures/"
           cp examples/model-source.yaml "$RUNNER_TEMP/cli-acceptance/examples/"
           cd "$RUNNER_TEMP/cli-acceptance"
           "$MODSIM_INSTALLED_PYTHON" -c 'import modsim; assert "site-packages" in modsim.__file__, modsim.__file__'
-          "$MODSIM_INSTALLED_PYTHON" -m pytest tests/test_catalog_platform.py -v
+          "$MODSIM_INSTALLED_PYTHON" -m pytest tests/test_catalog_platform.py tests/test_control.py -v

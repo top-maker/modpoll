@@ -7,7 +7,9 @@ import re
 import subprocess
 import sys
 import time
+from urllib.request import Request, urlopen
 
+from ports import os_assigned_port, wait_until_serving
 import pytest
 
 from modsim.main import read_command
@@ -81,6 +83,40 @@ def test_model_is_read_over_the_virtual_port_and_cleaned_up(tmp_path):
         process.terminate()
         process.wait(timeout=10)
     assert not link.is_symlink()
+
+
+@posix_only
+def test_control_sets_a_read_only_point_of_a_serial_device(tmp_path, monkeypatch):
+    from pymodbus.client import ModbusSerialClient
+
+    monkeypatch.setenv("MODSIM_CONTROL_TOKEN", "test-token")
+    control = f"http://127.0.0.1:{os_assigned_port()}"
+
+    def call(method, path, body=None):
+        request = Request(
+            control + path, data=body, headers={"Authorization": "Bearer test-token"}
+        )
+        request.method = method
+        with urlopen(request, timeout=5) as answer:
+            return answer.read()
+
+    process, port = _start(tmp_path, "--control", control.removeprefix("http://"))
+    client = ModbusSerialClient(port, baudrate=9600, timeout=2)
+    try:
+        wait_until_serving(
+            process, (tmp_path / "server.log").open(), int(control.rpartition(":")[2])
+        )
+        assert client.connect()
+        (device,) = json.loads(call("GET", "/devices"))["devices"]
+        assert device["transport"] == "serial"
+        call("PATCH", "/devices/1/points", b'{"AI0_RAW": 7}')
+        assert client.read_input_registers(0, device_id=1).registers == [7]
+        call("DELETE", "/devices/1/points")
+        assert client.read_input_registers(0, device_id=1).registers == VALUES[:1]
+    finally:
+        client.close()
+        process.terminate()
+        process.wait(timeout=10)
 
 
 def test_read_command_names_the_virtual_port():

@@ -157,12 +157,12 @@ YAML support is an explicit
 runtime dependency.
 
 Management uses private per-user Unix sockets and locks under the OS temporary
-directory. It exposes no network management listener. Concurrent first starts
+directory. It opens no network listener; only `up --control` opens one, for the simulated values
+(see [control interface](control-interface.md)). Concurrent first starts
 cannot acquire the same deployment lock; a losing start reports an error and can
 be retried. SIGINT/SIGTERM and `down` close listeners, cancel device tasks and
 remove the socket. The lock and log files remain for safe locking and inspection.
-No remote API, multi-listener management, fault injection or state migration is
-included in this change.
+Managing deployments over the network, several listeners and state migration are not supported.
 
 Prepare pinned example inputs from the repository root with
 `uv run python tools/fetch-models.py`; see `examples/model-source.yaml`.

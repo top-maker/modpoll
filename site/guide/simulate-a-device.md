@@ -28,6 +28,11 @@ modsim --config device.tm.json --port 5020 --data snapshot.json
 See [model-driven simulation](../reference/modsim/model-driven-simulation.md) for the supported profile, codecs,
 constraints and behavior scripts.
 
+## Change values from a test
+
+With `--control 8080`, a test program can read, set and release the points over HTTP while a Modbus client reads
+the device, also the read-only ones. See the [control interface](../reference/modsim/control-interface.md).
+
 ## Modbus RTU
 
 `--serial pty` simulates a Modbus RTU device without hardware (Linux and macOS). modsim creates a virtual serial

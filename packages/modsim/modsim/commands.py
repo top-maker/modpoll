@@ -9,6 +9,7 @@ import subprocess
 import sys
 import time
 
+from .control import TOKEN_VARIABLE, add_options, control_options
 from .management import RuntimeManager, paths, request, serve
 from .manifest import load_deployment, read_yaml
 from .utils import get_logger
@@ -41,6 +42,7 @@ def parser() -> argparse.ArgumentParser:
             command.add_argument("-d", "--detach", action="store_true")
             command.add_argument("--dry-run", action="store_true")
             command.add_argument("--allow-scripts", action="store_true")
+            add_options(command)
             command.add_argument("--serve", action="store_true", help=argparse.SUPPRESS)
         if action == "logs":
             command.add_argument("-f", "--follow", action="store_true")
@@ -127,6 +129,11 @@ def run(argv: list[str]) -> None:
     get_logger()
     path = Path(args.file).resolve()
     try:
+        control = (
+            control_options(args.control, args.control_allow_remote, os.environ)
+            if args.action == "up"
+            else None
+        )
         name = identity(path)
         if args.action == "export":
             if args.running:
@@ -171,8 +178,14 @@ def run(argv: list[str]) -> None:
             print(json.dumps(result, ensure_ascii=False, indent=2))
             return
         if args.serve:
-            asyncio.run(serve(path, args.allow_scripts, detached=True))
+            asyncio.run(
+                serve(path, args.allow_scripts, detached=True, control_options=control)
+            )
         elif online(name, path):
+            if control and not args.dry_run:
+                raise ValueError(
+                    "the deployment is already running; --control requires down, then up"
+                )
             print(
                 json.dumps(
                     call(
@@ -199,7 +212,7 @@ def run(argv: list[str]) -> None:
 
             print(json.dumps(asyncio.run(preview()), indent=2))
         elif not args.detach:
-            asyncio.run(serve(path, args.allow_scripts))
+            asyncio.run(serve(path, args.allow_scripts, control_options=control))
         else:
             # Resolve/validate before launching; the worker validates again from its snapshot.
             deployment = load_deployment(path)
@@ -207,6 +220,13 @@ def run(argv: list[str]) -> None:
             command = [sys.executable, "-m", "modsim", "up", "-f", str(path), "--serve"]
             if args.allow_scripts:
                 command.append("--allow-scripts")
+            environ = dict(os.environ)
+            if control:
+                # The worker takes a created token as given and keeps it out of its log.
+                environ[TOKEN_VARIABLE] = control.token
+                command += ["--control", args.control]
+                if args.control_allow_remote:
+                    command.append("--control-allow-remote")
             with log_path.open("ab") as output:
                 os.chmod(log_path, 0o600)
                 process = subprocess.Popen(
@@ -214,6 +234,7 @@ def run(argv: list[str]) -> None:
                     stdin=subprocess.DEVNULL,
                     stdout=output,
                     stderr=output,
+                    env=environ,
                     start_new_session=True,
                 )
             deadline = time.monotonic() + 30
@@ -221,6 +242,8 @@ def run(argv: list[str]) -> None:
                 status = online(name, path)
                 if status:
                     print(json.dumps(status, ensure_ascii=False, indent=2))
+                    if control:
+                        control.print_created_token()
                     return
                 if time.monotonic() >= deadline:
                     process.terminate()

@@ -2,6 +2,7 @@
 
 import argparse
 import logging.config
+import os
 from datetime import datetime, timezone
 from typing import Any, Dict
 from pymodbus.framer import (
@@ -9,6 +10,7 @@ from pymodbus.framer import (
 )
 
 from . import __version__, virtual_serial
+from .control import add_options, control_options
 
 # Above 1023, so the first command needs no administrator rights.
 DEFAULT_PORT = 5020
@@ -96,6 +98,7 @@ def get_parser() -> argparse.ArgumentParser:
         help="set port; defaults to 5020, which needs no administrator rights",
         type=str,
     )
+    add_options(parser)
     return parser
 
 
@@ -136,6 +139,14 @@ def get_commandline() -> argparse.Namespace:
         parser.error(
             "--data, --initial, --param, --script and --unit-id require --config"
         )
+    if args.control is not None and not args.config:
+        parser.error("--control requires --config")
+    try:
+        args.control = control_options(
+            args.control, args.control_allow_remote, os.environ
+        )
+    except ValueError as exc:
+        parser.error(str(exc))
     if args.bind and args.comm != "tcp":
         parser.error("--bind currently supports --comm tcp only")
     if args.config and args.comm not in ("tcp", "serial"):

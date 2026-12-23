@@ -6,6 +6,7 @@ import inspect
 import logging
 import math
 import random
+from collections.abc import Iterable
 from typing import AbstractSet, Any
 
 from pymodbus.constants import ExcCodes
@@ -15,12 +16,30 @@ from .codec import Codec
 
 _LOG = logging.getLogger(__name__)
 
+# The cells of one property, or of several: (table, address) to (raw bits, owned mask).
+Layer = dict[tuple[str, int], tuple[int, int]]
+
+
+def merge(layers: dict[str, Layer], *, exact: bool = False) -> Layer:
+    """Combine cells; a later property wins, or with ``exact`` a contradiction is an error."""
+    merged: Layer = {}
+    for name, layer in layers.items():
+        for key, (raw, mask) in layer.items():
+            previous, owned = merged.get(key, (0, 0))
+            if exact and (previous ^ raw) & owned & mask:
+                raise ValueError(f"{name}: conflicting alias values")
+            merged[key] = ((previous & ~mask) | (raw & mask), owned | mask)
+    return merged
+
 
 class Device:
     """Property API for executable profile wire mappings.
 
     Internal updates can change read-only measurements; Modbus writes cannot.
     Hooks are synchronous and must not block. Each instance has its own module.
+
+    ``cells`` holds what generators, bindings, scripts and clients wrote. Values set
+    from outside lie over it (``forced``): clients read them, the simulation does not.
     """
 
     def __init__(self, model: Any, cells: Any, schemas: Any, access: Any) -> None:
@@ -47,6 +66,9 @@ class Device:
         self.bindings: dict[str, str] = {}
         self.write_policy = "hold"
         self.held: set[str] = set()
+        self.elapsed = 0.0
+        self.forced: dict[str, Layer] = {}
+        self.overlay: Layer = {}
         # Previous raw values of cells changed by the write in progress, so a
         # rejected write restores only what it touched.
         self.journal: dict[tuple[str, int], Any] | None = None
@@ -77,19 +99,21 @@ class Device:
             changes[name] = value
         return changes
 
-    def set_many(self, values: dict[str, Any], *, initializing: bool = False) -> None:
-        """Validate spans and aliases before atomically committing raw cells."""
-        updates: dict[tuple[str, int], tuple[int, int]] = {}
+    def encode(self, values: dict[str, Any]) -> dict[str, Layer]:
+        layers = {}
         for name, value in values.items():
             if name not in self.codecs:
                 raise ValueError(f"{self.name}: unknown property {name}")
             codec = self.codecs[name]
-            for offset, (raw, mask) in enumerate(codec.encode(value)):
-                key = (codec.table, codec.start + offset)
-                previous, owned = updates.get(key, (0, 0))
-                if (previous ^ raw) & owned & mask:
-                    raise ValueError(f"{name}: conflicting alias values")
-                updates[key] = ((previous & ~mask) | (raw & mask), owned | mask)
+            layers[name] = {
+                (codec.table, codec.start + offset): cell
+                for offset, cell in enumerate(codec.encode(value))
+            }
+        return layers
+
+    def set_many(self, values: dict[str, Any], *, initializing: bool = False) -> None:
+        """Validate spans and aliases before atomically committing raw cells."""
+        updates = merge(self.encode(values), exact=True)
         old = {
             (table, address): self.cells[table][address] for table, address in updates
         }
@@ -111,6 +135,54 @@ class Device:
             for (table, address), raw in old.items():
                 self.cells[table][address] = raw
             raise
+
+    def visible_cell(self, table: str, address: int) -> int | bool:
+        """The raw value a client reads."""
+        raw: int | bool = self.cells[table][address]
+        if (table, address) not in self.overlay:
+            return raw
+        forced, mask = self.overlay[table, address]
+        value = (int(raw) & ~mask) | forced
+        return bool(value) if table in ("coil", "discrete_input") else value
+
+    def visible(self, name: str) -> Any:
+        """The property value a client reads."""
+        codec = self.codecs[name]
+        addresses = range(codec.start, codec.start + codec.span)
+        return codec.decode(
+            {codec.table: {i: self.visible_cell(codec.table, i) for i in addresses}}
+        )
+
+    def cover(self, forced: dict[str, Layer]) -> None:
+        self.forced, self.overlay = forced, merge(forced)
+
+    def force(self, values: dict[str, Any]) -> None:
+        """Show clients these values, all or none, until released or written by a client."""
+        layers = self.encode(values)
+        touched = merge(layers, exact=True).keys()
+        previous = self.forced
+        kept = {name: layer for name, layer in previous.items() if name not in values}
+        self.cover(kept | layers)
+        try:
+            for name in self.affected(touched):
+                self.codecs[name].validate(self.visible(name))
+        except Exception:
+            self.cover(previous)
+            raise
+
+    def release(self, names: Iterable[str]) -> None:
+        """Let properties follow their generator, binding or script again."""
+        released = set(names)
+        held = self.held & released
+        self.held -= held
+        try:
+            if held:
+                self.set_many(self.generated(held))
+                self.apply_bindings()
+        except Exception:
+            self.held |= held
+            raise
+        self.cover({n: layer for n, layer in self.forced.items() if n not in released})
 
     def hook(self, name: str, *args: Any) -> None:
         callback = getattr(self.script, name, None)
@@ -140,9 +212,18 @@ class Device:
                 raise ValueError(f"{path}: {name} must be a synchronous function")
 
     def advance(self, elapsed: float, dt: float) -> None:
+        self.elapsed = elapsed
+        held = self.held if self.write_policy == "hold" else set()
+        self.set_many(self.generated(self.generators.keys() - held))
+        self.hook("tick", elapsed, dt)
+        self.apply_bindings()
+
+    def generated(self, names: AbstractSet[str]) -> dict[str, Any]:
+        """The current values of the generators among these properties."""
+        elapsed = self.elapsed
         values = {}
         for name, rule in self.generators.items():
-            if self.write_policy == "hold" and name in self.held:
+            if name not in names:
                 continue
             kind = rule["kind"]
             if kind == "constant":
@@ -167,9 +248,7 @@ class Device:
             if self.schemas[name].get("type") == "integer" and type(value) is not bool:
                 value = round(value)
             values[name] = value
-        self.set_many(values)
-        self.hook("tick", elapsed, dt)
-        self.apply_bindings()
+        return values
 
     def apply_bindings(self) -> None:
         """Copy sources to targets; under hold a client-written target stays put."""
@@ -218,7 +297,9 @@ class RuntimeContext:
         if error := device.access(func_code, address, count, func_code in (5, 6)):
             return error
         table = FUNCTIONS[func_code]
-        return [device.cells[table][item] for item in range(address, address + count)]
+        return [
+            device.visible_cell(table, item) for item in range(address, address + count)
+        ]
 
     async def async_setValues(
         self,
@@ -237,25 +318,41 @@ class RuntimeContext:
         device.journal = journal
         held = device.held.copy()
         try:
+            touched = {(table, item) for item in range(address, address + len(values))}
+            written = [
+                name
+                for name in device.affected(touched)
+                if device.codecs[name].member.writable
+            ]
+            # A client may write only some registers of a forced value; the others keep it.
+            for name in written:
+                for key, (_, mask) in device.forced.get(name, {}).items():
+                    raw = device.cells[key[0]][key[1]]
+                    shown = device.visible_cell(*key)
+                    journal.setdefault(key, raw)
+                    device.cells[key[0]][key[1]] = type(raw)(
+                        (int(raw) & ~mask) | (int(shown) & mask)
+                    )
             full_mask = 1 if table in ("coil", "discrete_input") else 65535
             for offset, value in enumerate(values):
                 current_address = address + offset
                 allowed = device.write_masks[table].get(current_address, 0)
-                current = int(device.cells[table][current_address])
+                current = int(device.visible_cell(table, current_address))
                 if (current ^ int(value)) & (full_mask ^ allowed):
                     raise ValueError("write changes read-only or unconfigured bits")
-                journal.setdefault(
-                    (table, current_address), device.cells[table][current_address]
+                raw = device.cells[table][current_address]
+                journal.setdefault((table, current_address), raw)
+                device.cells[table][current_address] = type(raw)(
+                    (int(raw) & ~allowed) | (int(value) & allowed)
                 )
-                device.cells[table][current_address] = value
-            touched = {(table, item) for item in range(address, address + len(values))}
             changes = device.validate_cells(touched)
             # Read-only aliases are re-decoded but not written, so their generators keep running.
-            device.held.update(
-                name for name in changes if device.codecs[name].member.writable
-            )
+            device.held.update(written)
             device.hook("on_write", changes)
             device.apply_bindings()
+            device.cover(
+                {n: layer for n, layer in device.forced.items() if n not in written}
+            )
         except Exception:
             for (name, address), raw in journal.items():
                 device.cells[name][address] = raw

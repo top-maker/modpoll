@@ -46,6 +46,7 @@ reference/modpoll/changelog
 reference/modsim/cli
 reference/modsim/model-driven-simulation
 reference/modsim/managed-deployments
+reference/modsim/control-interface
 reference/modsim/changelog
 ```
 
