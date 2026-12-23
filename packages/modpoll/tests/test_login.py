@@ -429,7 +429,7 @@ def test_an_upload_in_maintenance_keeps_the_local_report(monkeypatch, tmp_path, 
     with pytest.raises(SystemExit) as exit_info:
         run_app(
             monkeypatch,
-            ["-f", str(path), "--tcp", "x", "--report", "--yes"],
+            ["-f", str(path), "--tcp", "x", "--report", "--upload", "--yes"],
             FakeClient(False, False),
         )
     assert exit_info.value.code == 1 and len(posts) == 1
@@ -455,7 +455,7 @@ def test_a_server_that_does_not_know_schema_6_keeps_the_file(
     with pytest.raises(SystemExit) as exit_info:
         run_app(
             monkeypatch,
-            ["-f", str(path), "--tcp", "x", "--report", "r.json", "--yes"],
+            ["-f", str(path), "--tcp", "x", "--report", "r.json", "--upload", "--yes"],
             FakeClient(False, False),
         )
     assert exit_info.value.code == 1

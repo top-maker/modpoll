@@ -1,5 +1,12 @@
 # Modpoll 2.0.0a16 preview
 
+## Not in 2.0.0a16 yet
+
+- `--report` no longer asks to send the report anywhere and does not contact a server.
+- The MQTT password can be given in the environment variable `MODPOLL_MQTT_PASSWORD`; `--mqtt-pass` takes precedence.
+- The help marks `--report`, `--points`, `--confirm` and `--reject` as experimental and no longer names the
+  `--device` option, which does not exist.
+
 Modpoll 2.0.0a16 pins modpoll-wot 0.8.0a1, which defines profile 1.0 of the Thing Model format. **Documents and scripts need
 changes.**
 
@@ -27,27 +34,21 @@ CSV configurations are not affected.
 - Only the blocks that hold a chosen point are read. The output says which channels were not verified and what a report
   does not prove. `--report` with `--export` is refused when a block is left out.
 - `--confirm all` is removed. Confirm each point that you compared with the device: `--confirm NAME ...`. On a terminal,
-  modpoll lists the values and asks which agreed and which were wrong; an empty answer changes nothing, and `--yes`
-  confirms no value.
-- The report has schema 6. A report saved by an older version cannot be uploaded: read the device again. A service that
-  knows only schema 5 refuses the new report; modpoll says so and keeps the file.
+  modpoll lists the values and asks which agreed and which were wrong; an empty answer changes nothing.
+- The report has schema 6.
 
 ## Modpoll 2.0.0a15 preview
 
 Modpoll 2.0.0a15 pins modpoll-wot 0.7.0a4, which publishes the rejection vectors for other implementations of the
 Thing Model rules (`conformance.rejections.json`, with no change to the package code).
 
-- `modpoll login` prints what ModioHub answered when it refuses a sign-in, as an upload already did: during
-  maintenance or when the request limit is reached you see the platform's explanation and, when it sends one, how
-  long to wait. The exit code is not zero and the tool never retries on its own.
-- Every request to ModioHub (reading a `--config` link, the API, signing in, a Workspace download and a report
-  upload) identifies the tool as `modpoll/<version> (+https://github.com/top-maker/modpoll)`.
+- Every request to ModioHub and every `--config` link identifies the tool as
+  `modpoll/<version> (+https://github.com/top-maker/modpoll)`.
 
 ## Modpoll 2.0.0a14 preview
 
 Modpoll 2.0.0a14 pins modpoll-wot 0.7.0a3 and moves its documentation to the shared site for modpoll, modsim
-and modpoll-wot at <https://top-maker.github.io/modpoll/v2/>. The `--upload` help names saved reports
-`report-DATE.json`. Nothing else changes.
+and modpoll-wot at <https://top-maker.github.io/modpoll/v2/>. Nothing else changes.
 
 ## Modpoll 2.0.0a13 preview
 
@@ -56,57 +57,11 @@ Modpoll 2.0.0a13 pins modpoll-wot 0.7.0a2 and writes verification report schema 
 - A failed read lists each failed group as the device answered it (data table, addresses, exception code and
   its Modbus name, or no response), each point whose answer could not be decoded, and the groups not tried.
   modpoll does not guess why and does not change the configuration.
-- Only a full read whose identity points match can be uploaded. The `Continue?` question is gone: a report
-  with failures is saved and not offered for upload, and `--upload FILE` refuses it, or a schema 3 or 4
-  report, without contacting ModioHub.
 - Points whose DataSchema declares `const` are compared with the value read; the report records `match` or
   `mismatch`, never the value.
-- Before an upload, a model ModioHub does not know is matched by its point fingerprints: a report whose points
-  all belong to one baseline gets that product, other matches or a search are offered interactively, and
-  otherwise a prefilled catalog request is printed. A Workspace model's report names its product.
-- Refusals from ModioHub are explained by their code (`not-full-read`, `identity-mismatch`,
-  `identity-missing`, `unknown-model` and others).
-- The signal handler no longer waits for the exit event's lock, so Ctrl-C cannot deadlock a run.
-
-# Modpoll 2.0.0a12 preview
-
-Modpoll 2.0.0a12 pins modpoll-wot 0.7.0a1:
-
-- Modbus RTU works without extras: pyserial is now a regular dependency, so `uvx modpoll --rtu ...` and
-  `uv tool install modpoll` read serial devices. `modpoll[serial]` still installs, as an empty extra.
-- A verification report whose date is not on the calendar (such as `2026-02-31`) is rejected, as ModioHub
-  already did on upload.
-- modpoll reaches modpoll-wot through its public top-level interface only.
-
-# Modpoll 2.0.0a11 preview
-
-Modpoll 2.0.0a11 pins modpoll-wot 0.6.0a3 and is the first release after modsim and modpoll-wot joined this
-repository as one workspace (`packages/`). It changes nothing in modpoll. Release tags are now `modpoll-v<version>`.
-
-# Modpoll 2.0.0a10 preview
-
-Modpoll 2.0.0a10 keeps modpoll-wot 0.6.0a2:
-
-- A one-shot run (`--once`, `--report`) stops at the first group a device does not answer and reports the
-  remaining groups as not read, instead of waiting for a timeout on every group.
 - Modsim 2.0.0a12 listens on port 5020 by default: read a local simulator with `--tcp 127.0.0.1 --tcp-port 5020`.
   It can also simulate Modbus RTU on a virtual serial port (`modsim --serial pty`), which prints the
   `modpoll --serial ...` command to read it.
-
-# Modpoll 2.0.0a9 preview
-
-`--report` includes the upload and `--upload` stands alone (modpoll-wot 0.6.0a2):
-
-- Bare `--report` asks where to save, whether the values look right, and whether to upload. `--report --yes`
-  is the whole non-interactive run: every point read once, the report kept under the default
-  `report-<date>.json`, then uploaded — an existing sign-in is required, because `--yes` does not answer the
-  browser sign-in (without one the run fails fast instead of hanging).
-- `modpoll --upload FILE` uploads a report saved earlier without reading a device: the report is shown
-  for confirmation and uploaded once you agree. Bare `--upload` offers the newest `report-*.json` in the
-  current directory (`--yes` answers the questions; without a terminal, name the file).
-- After you agree, the tool tells you which ModioHub it is signed in to and uploads; the browser sign-in
-  starts only when no login exists. Without `MODIOHUB_URL`, the server of the only stored login stands,
-  so a login made against staging is no longer mistaken for the default server.
 
 # Modpoll 2.0.0a8 preview
 
@@ -115,9 +70,7 @@ product (modpoll-wot 0.6.0a1, report schema 4):
 
 - `--report` on a normal read verifies a Thing Model on real hardware: every point read once, read-only and
   without retries; the verification report (schema 4) holds no address, Unit ID, serial number or value.
-  Bare `--report` asks where to save, whether the values look right, and whether to upload.
-- `--upload` shows the report and uploads it after you confirm (`--yes` skips the questions); without a
-  login the browser sign-in flow starts inline.
+  Bare `--report` asks where to save and whether the values look right.
 - The `verify` subcommand and `--product` are gone: ModioHub resolves the product from the model
   fingerprint (identical for a Thing Model, its Thing Description exports and unmodified forks).
 
@@ -128,11 +81,6 @@ Modpoll 2.0.0a7 pins modpoll-wot 0.5.0a1 and connects to ModioHub:
 - `--device <manufacturer>/<model>[@commit]` reads the baseline Thing Model of a catalog product.
 - `--full-read` reads every point once, read-only and without retries; `--report FILE` writes the
   verification report (schema 3), which holds no address, Unit ID, serial number or value.
-- `modpoll login` signs in with your browser and `modpoll logout` forgets the login. The 7-day tool session
-  is kept in `~/.config/modiohub/credentials.json` and is shared with modsim 2.0.0a9.
-- `--tm modiohub:<id>@<version>` reads a custom Thing Model from your ModioHub Workspace, and `--upload` shows
-  the report of a full read and uploads it after you confirm.
-
 ## Modpoll 2.0.0a6 preview
 
 Modpoll 2.0.0a6 pins modpoll-wot 0.4.0a1, which defines simulation data. A

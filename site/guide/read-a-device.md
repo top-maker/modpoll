@@ -1,7 +1,7 @@
 # Read a device
 
-modpoll reads the device that a Thing Model describes. `--config` takes a local TM/TD file, an HTTPS URL or a
-`modiohub:<id>@<version>` Workspace reference; see [configuration](../reference/modpoll/configuration.md). Each
+modpoll reads the device that a Thing Model describes. `--config` takes a local TM/TD file or an HTTPS URL;
+see [configuration](../reference/modpoll/configuration.md). Each
 model describes one device; pass several `--config` paths for several devices. All options are listed in the
 [command-line reference](../reference/modpoll/cli.md).
 
@@ -24,6 +24,9 @@ Connect to a Modbus TCP device and publish the data to a remote MQTT broker:
 ```bash
 modpoll --tcp 192.168.1.10 --config examples/modsim.tm.json --mqtt-host broker.emqx.io
 ```
+
+Give the MQTT password in the environment variable `MODPOLL_MQTT_PASSWORD`. `--mqtt-pass` takes precedence over it,
+but arguments are visible in the process list.
 
 Connect to a Modbus TCP device and export a local JSON snapshot:
 

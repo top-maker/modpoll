@@ -12,8 +12,7 @@ PyPI on its own:
 :alt: modpoll polls Modbus devices and publishes the readings to an MQTT broker
 ```
 
-Start with [installation](guide/installation.md) and the [quickstart](guide/quickstart.md). ModioHub accounts,
-device authorization and report uploads on the platform side are documented on ModioHub.
+Start with [installation](guide/installation.md) and the [quickstart](guide/quickstart.md).
 
 ```{toctree}
 :caption: Guides
