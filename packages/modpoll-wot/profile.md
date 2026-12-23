@@ -145,8 +145,9 @@ such as `/properties/power/forms/0/modpoll:scale: unsupported field`.
 
 Any other field outside Forms and read blocks is accepted when the W3C schemas accept it, and never affects a
 reading. The exceptions are features that this profile does not support: a non-empty `actions`, `events`, `links`,
-`forms`, `uriVariables`, `base`, `tm:optional` or `tm:extends` in the root, and any security scheme other than
-`nosec`, are refused. The keys directly inside `properties`, `securityDefinitions`, `schemaDefinitions` and `uriVariables`
+`forms`, `uriVariables`, `base`, `tm:optional` or `tm:extends` in the root, an import with `tm:ref` at any depth, and
+any security scheme other than `nosec`, also in a definition that nothing uses, are refused. Only
+[`modpoll:info`](#remarks) may hold any key. The keys directly inside `properties`, `securityDefinitions`, `schemaDefinitions` and `uriVariables`
 are names, not fields, so any prefix is allowed there. A property name has 1 to 128 characters, counted as
 Unicode code points. JavaScript's `length` counts UTF-16 units instead; use `[...name].length` there.
 

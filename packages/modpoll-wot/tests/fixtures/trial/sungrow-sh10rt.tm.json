@@ -127,7 +127,7 @@
     "battery_capacity": {
       "page": 8,
       "register": 5639,
-      "note": "High-precision capacity."
+      "note": "High-precision capacity. Unclear with a lead-acid battery: 13039 is in kWh or Ah by battery type, and the manual does not say whether 5639 is too."
     },
     "backup_current_a": {
       "page": 8,

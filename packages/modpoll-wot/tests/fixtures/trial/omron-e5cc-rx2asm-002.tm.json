@@ -73,7 +73,7 @@
     "temperature_unit": {
       "page": 101,
       "address": "0x0C02",
-      "note": "0 °C, 1 °F",
+      "note": "0 °C, 1 °F. The temperatures are left out of this model; reading them as °C assumes the default, 0.",
       "access": "A setting the controller lets a host write. The trial declares read access only, on purpose: it writes nothing."
     }
   },

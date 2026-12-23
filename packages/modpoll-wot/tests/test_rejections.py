@@ -25,6 +25,7 @@ ANSWERS = {
     "title-blank": "title cannot be empty",
     "security-scheme": "supports only nosec",
     "root-feature": "unsupported executable profile feature",
+    "import": "imports are not supported",
     "root-modbus-field": "field outside Forms and read blocks",
     "root-project-extension": "field outside Forms and read blocks",
     "vocabulary-alias": "unsupported fixed vocabulary aliases",
