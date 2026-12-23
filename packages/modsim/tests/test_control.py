@@ -252,7 +252,8 @@ def test_devices_are_listed(sim):
     assert headers["Content-Type"] == "application/json"
     assert answer == {
         "devices": [
-            {"unitId": u, "title": t, "transport": "tcp"} for u, t in titles.items()
+            {"unitId": u, "title": t, "transport": "tcp", "faults": []}
+            for u, t in titles.items()
         ]
     }
 

@@ -1,4 +1,4 @@
-"""Control simulated values over HTTP while the devices run."""
+"""Control simulated values and faults over HTTP while the devices run."""
 
 import argparse
 import asyncio
@@ -16,6 +16,7 @@ import sys
 from typing import Any
 from urllib.parse import unquote
 
+from .faults import parse_faults
 from .runtime import Device, RuntimeContext
 
 LOG = logging.getLogger(__name__)
@@ -61,7 +62,8 @@ def add_options(parser: argparse.ArgumentParser) -> None:
         "--control",
         metavar="[HOST:]PORT",
         help=(
-            "start an HTTP interface that reads and sets values while modsim runs; "
+            "start an HTTP interface that sets values and simulates faults while "
+            "modsim runs; "
             "HOST defaults to 127.0.0.1. Requests need the token in the environment "
             f"variable {TOKEN_VARIABLE}; without one, modsim creates a token and "
             "prints it"
@@ -295,7 +297,9 @@ class ControlInterface:
 
     def body_length(self, method: str, fields: dict[str, list[str]]) -> int:
         lengths = fields.get("content-length", [])
-        if "transfer-encoding" in fields or (method == "PATCH" and not lengths):
+        if "transfer-encoding" in fields or (
+            method in ("PATCH", "PUT") and not lengths
+        ):
             raise Refusal(
                 HTTPStatus.LENGTH_REQUIRED,
                 "send the body with Content-Length, not in chunks",
@@ -332,6 +336,12 @@ class ControlInterface:
                         HTTPStatus.NOT_FOUND, f"{device.name}: unknown property {name}"
                     )
                 actions = {"DELETE": lambda: device.release([name])}
+            case ["", "devices", unit, "faults"]:
+                device = self.device(unit)
+                actions = {
+                    "PUT": lambda: set_faults(device, body, self.transport),
+                    "DELETE": lambda: device.faults.replace([]),
+                }
             case _:
                 raise Refusal(HTTPStatus.NOT_FOUND, "no such path")
         if method not in actions:
@@ -355,6 +365,7 @@ class ControlInterface:
                     "unitId": device.unit_id,
                     "title": device.name,
                     "transport": self.transport,
+                    "faults": [fault.document() for fault in device.faults.active],
                 }
                 for device in self.context.devices.values()
             ]
@@ -393,15 +404,26 @@ def check_shape(device: Device, values: dict[str, Any]) -> None:
             raise ValueError(f"{name}: the value is too long")
 
 
-def set_points(device: Device, body: bytes) -> None:
+def read_object(body: bytes, content: str) -> dict[str, Any]:
     try:
-        values = json.loads(body.decode("utf-8"), object_pairs_hook=unique_keys)
+        document = json.loads(body.decode("utf-8"), object_pairs_hook=unique_keys)
     except (ValueError, RecursionError) as exc:
         raise Refusal(HTTPStatus.BAD_REQUEST, "the body is not valid JSON") from exc
-    if not isinstance(values, dict):
-        raise Refusal(
-            HTTPStatus.BAD_REQUEST, "the body must be an object of property names"
-        )
+    if not isinstance(document, dict):
+        raise Refusal(HTTPStatus.BAD_REQUEST, f"the body must be an object {content}")
+    return document
+
+
+def set_faults(device: Device, body: bytes, transport: str) -> None:
+    document = read_object(body, "with the list faults")
+    try:
+        device.faults.replace(parse_faults(document, transport))
+    except ValueError as exc:
+        raise Refusal(HTTPStatus.BAD_REQUEST, str(exc)) from exc
+
+
+def set_points(device: Device, body: bytes) -> None:
+    values = read_object(body, "of property names")
     try:
         check_shape(device, values)
         device.force(values)

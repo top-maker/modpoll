@@ -7,6 +7,10 @@
 - **New:** `--control [HOST:]PORT` for `--config` and `up` starts an HTTP interface that lists the devices and reads, sets and
   releases their points while modsim runs, read-only points included. It is off by default and every request needs a token. The
   modsim reference describes it on the page "Control interface".
+- **New:** the same interface simulates faults of a device: late answers, exception codes, missing answers and, on TCP, closed
+  connections. Each can apply to chosen function codes and end after a number of requests.
+- **Changed:** with `--config` or `up`, modsim answers every request when a TCP client sends several without waiting for the
+  answers. Before, some could stay unanswered.
 
 Modsim 2.0.0a18 pins modpoll-wot 0.8.0a1, which defines profile 1.0 of the Thing Model format. The simulator itself serves the
 same values as before, but **documents need changes.**
