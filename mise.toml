@@ -81,7 +81,7 @@ run = "uv run --locked --no-sync python scripts/run_tests.py"
 # main and in each release workflow before publishing (AGENTS.md).
 [tasks.check]
 description = "Fast core gate (commit hook, before merging into v2): lockfile, lint and formatting, file hygiene, working-tree secret scan, Compose config and the core offline tests"
-depends = ["modpoll:check", "modsim:check", "wot:test", "wot:multipliers"]
+depends = ["modpoll:check", "modsim:check", "wot:test", "wot:js"]
 run = """
 #!/usr/bin/env bash
 set -euo pipefail
@@ -112,6 +112,7 @@ run = [
   { task = "check:history" },
   "python scripts/check_commit_messages.py",
   { task = "wot:check" },
+  { task = "wot:js-schemas" },
   { task = "wot:consumer" },
   { task = "wot:matrix" },
   { task = "modpoll:tox" },
@@ -329,9 +330,22 @@ run = "uv sync --locked --inexact --group dev --package modpoll-wot"
 description = "Run the modpoll-wot source test suite with coverage"
 run = "uv run --locked --no-sync --directory packages/modpoll-wot pytest -q --cov"
 
-[tasks."wot:multipliers"]
-description = "Compute the multiplier cases of the shared fingerprint vectors in JavaScript, without the Python package"
-run = "node packages/modpoll-wot/tests/check-multipliers.mjs"
+[tasks."wot:js"]
+description = "Run the shared vectors with the JavaScript checker, without the Python package, npm packages or network"
+run = [
+  "node packages/modpoll-wot/tests/js-checker/check.mjs",
+  "node --test --test-reporter=dot packages/modpoll-wot/tests/js-checker/check.test.mjs",
+]
+
+[tasks."wot:js-schemas"]
+description = "Run the shared vectors with the JavaScript checker including the published JSON Schemas; part of check:full (needs npm)"
+run = """
+#!/usr/bin/env bash
+set -euo pipefail
+command -v npm >/dev/null || { echo "wot:js-schemas: npm is required for the JSON Schema library" >&2; exit 1; }
+npm ci --prefix packages/modpoll-wot/tests/js-checker --ignore-scripts --no-audit --no-fund
+node packages/modpoll-wot/tests/js-checker/check.mjs --schemas
+"""
 
 [tasks."wot:clean"]
 description = "Remove modpoll-wot build artifacts"
@@ -342,8 +356,8 @@ description = "Build modpoll-wot wheel and sdist into packages/modpoll-wot/dist/
 run = "uv build --no-sources --clear --package modpoll-wot --out-dir packages/modpoll-wot/dist"
 
 [tasks."wot:check"]
-description = "Lint modpoll-wot, run its tests and the JavaScript multiplier check, build its distributions, and smoke-test the installed wheel"
-depends = ["wot:test", "wot:multipliers", "wot:build"]
+description = "Lint modpoll-wot, run its tests and the JavaScript checker, build its distributions, and smoke-test the installed wheel"
+depends = ["wot:test", "wot:js", "wot:build"]
 run = """
 #!/usr/bin/env bash
 set -euo pipefail

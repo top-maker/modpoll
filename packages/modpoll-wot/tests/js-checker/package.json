@@ -1,0 +1,8 @@
+{
+  "name": "modpoll-wot-js-checker",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "ajv": "8.17.1"
+  }
+}

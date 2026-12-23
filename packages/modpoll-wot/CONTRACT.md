@@ -115,10 +115,10 @@ An implementation in another language proves that it follows this contract with 
 | `value-offset.values.json` | Calculate the result of each raw value. See [raw values and results](profile.md#raw-values-and-results) |
 
 From a checkout of the repository, `mise run wot:test` runs the Python implementation against all of them.
-[tests/check-multipliers.mjs](https://github.com/top-maker/modpoll/blob/v2/packages/modpoll-wot/tests/check-multipliers.mjs)
-is an example in JavaScript for the multiplier cases only; it needs Node.js and no packages:
-`node packages/modpoll-wot/tests/check-multipliers.mjs`, or `mise run wot:multipliers`. It is not a full
-implementation.
+[tests/js-checker](https://github.com/top-maker/modpoll/tree/v2/packages/modpoll-wot/tests/js-checker) is a second
+implementation in JavaScript, written from this contract, [profile.md](profile.md) and the schemas. `mise run wot:js`
+runs it with Node.js alone and leaves out the vectors of the rule `schema`; `mise run wot:js-schemas` also checks the
+JSON Schemas and passes every vector. It is a test of this repository, not a published package.
 
 ## Earlier versions
 

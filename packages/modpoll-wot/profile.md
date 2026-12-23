@@ -151,6 +151,61 @@ Replace such a property by one `modpoll:bit` point for each item that you need. 
 
 The second register of `bool16` held no items. The CSV configuration of modpoll keeps its own types of these names.
 
+## Rules of a document
+
+A TM or TD is accepted when it follows the W3C schemas, [acquisition-1.0.json](https://github.com/top-maker/modpoll/blob/v2/packages/modpoll-wot/modpoll_wot/schemas/acquisition-1.0.json)
+and the rules of this profile. A document whose `@type` contains `tm:ThingModel` is checked with the TM 1.1 schema.
+Every other document is a TD: it is checked with the TD 1.1 and Modbus schemas, and every Form needs an `href`.
+The `format` keywords of the schemas are not checked.
+
+- **Document:** `title` is required and not blank. `@context` binds all three aliases above. Every name in
+  `security` is in `securityDefinitions`. A text with `{{` and `}}` around a name is a placeholder, which needs a
+  value; any other `{{` or `}}` is malformed.
+- **Integers:** `modv:address`, `modv:quantity`, `modv:unitID`, `modpoll:bit` and `modpoll:byteLength` are written
+  without a fraction or exponent: `1.0` is refused.
+- **Form fields:** `href`, `op`, `contentType`, `modv:entity`, `modv:address`, `modv:quantity`, `modv:type`,
+  `modv:mostSignificantByte`, `modv:mostSignificantWord`, `modv:unitID` and the `modpoll:` fields of
+  [Form extensions](#necessary-extensions). A read block has `modv:entity`, `modv:address`, `modv:quantity` and
+  `modpoll:members`.
+- **Span:** a Form or block ends at address 65535 or before. `modv:quantity` is at most 125 for a register table
+  and 2000 for a bit table. A group holds each of its members completely, in the same table, and every property is
+  in exactly one group.
+- **`href`:** `modbus+tcp://HOST[:PORT]/UNIT_ID/ADDRESS[?quantity=N]`, with a port from 1 to 65535 and a Unit ID from
+  1 to 254. The address and quantity (1 without the query) are those of the Form. All Unit IDs in `href` and
+  `modv:unitID` of a document are equal.
+- **Operations:** `op` defaults to what the property allows. A property that is not `writeOnly` has exactly one
+  read Form, and one that is not `readOnly` exactly one write Form. A Form names no other operation. The tables
+  `DiscreteInput` and `InputRegister` need `readOnly: true`.
+- **Read and write Form:** both give the same [canonical object](#point-and-model-fingerprints), so defaults and
+  `contentType` make no difference. The multiplier is compared as written: `"0.1"`, `"0.10"`, `0.1` and a missing
+  multiplier differ from each other. The offset is compared as a number.
+- **Types:**
+
+  | `modv:type` | Property `type` | `modv:quantity` |
+  | --- | --- | --- |
+  | `xsd:short`, `xsd:unsignedShort` | `integer` or `number` | 1 |
+  | `xsd:int`, `xsd:unsignedInt` | `integer` or `number` | 2 |
+  | `xsd:long`, `xsd:unsignedLong` | `integer` or `number` | 4 |
+  | `xsd:float`, `xsd:double` | `number` | 2, 4 |
+  | `xsd:hexBinary` with `modpoll:codec: float16` | `number` | 1 |
+  | `xsd:string` | `string` | Half of `modpoll:byteLength`, rounded up |
+  | `xsd:boolean` | `boolean`; or `array` of boolean `items` in a bit table | 1; or the number of items |
+  | `xsd:unsignedShort` with `modpoll:bit` | `boolean` | 1 |
+
+  An `integer` property needs an integral multiplier and offset. A multiplier is allowed on numeric points only.
+  In a bit table, a number or string needs `modpoll:bitPacking`, and the quantities above count 16 bits each.
+  `modpoll:bit` is for register tables, `modpoll:codec` for `xsd:hexBinary` and `modpoll:byteLength` for strings.
+- **`contentType`:** `application/octet-stream`. Parameters are allowed only on an integer or float point without
+  multiplier, offset or other `modpoll:` field. `length` is the number of bytes, `signed` is `false` for the
+  `xsd:unsigned` types and `true` otherwise, and `byteSeq` follows the byte and word order:
+
+  | `mostSignificantByte`, `mostSignificantWord` | `byteSeq` |
+  | --- | --- |
+  | true, true | `BIG_ENDIAN` |
+  | false, false | `LITTLE_ENDIAN` |
+  | false, true | `BIG_ENDIAN_BYTE_SWAP` |
+  | true, false | `LITTLE_ENDIAN_BYTE_SWAP` |
+
 ## Identity points
 
 An identity point is a readable property whose DataSchema declares `const`: the
@@ -176,7 +231,7 @@ such as `/properties/power/forms/0/modpoll:scale: unsupported field`.
 Any other field outside Forms and read blocks is accepted when the W3C schemas accept it, and never affects a
 reading. The exceptions are the [unsupported features](#unsupported-features). The content of
 [`modpoll:info`](#remarks) is not checked. The keys directly inside `properties`, `securityDefinitions`, `schemaDefinitions` and `uriVariables`
-are names, not fields, so any prefix is allowed there. A property name has 1 to 128 characters, counted as
+are names, not fields, so any prefix is allowed there. This also holds for a `properties` object deeper in the document. A property name has 1 to 128 characters, counted as
 Unicode code points. JavaScript's `length` counts UTF-16 units instead; use `[...name].length` there.
 
 ### Unsupported features
@@ -375,7 +430,7 @@ requires a new prefix.
 for `edge-cases.tm.json`: scalar booleans in a bit table and in a register, content-type parameters, and multipliers
 at every limit. In this file a write-only property has `null`, because it has no fingerprint. Read the numbers of
 this model from its text: a tool that writes the file again may change them.
-`tests/check-multipliers.mjs` computes the multiplier cases of the three files in JavaScript, without this package.
+`tests/js-checker` computes them and checks all other shared vectors in JavaScript, without this package.
 
 ### Reserved keys
 
@@ -448,7 +503,42 @@ applied to `conformance.tm.json`, with the name of the rule that refuses the res
 accepted. The rule names group the vectors for readers and are not an error code contract; `schema` marks a vector
 that one of the bundled JSON Schemas already refuses. When a vector has `field`, the message must name that field
 and its place; the value is its JSON Pointer (RFC 6901). Two differences cannot be expressed as vectors, because they
-disappear when JSON is parsed outside Python: duplicate object keys, and an integer written as a float such as `1.0`.
+disappear when most parsers read the JSON: duplicate object keys, and an integer written as a float such as `1.0`.
+Both are refused.
+
+| Rule | Refused |
+| --- | --- |
+| `old-version`, `old-namespace` | The version 0.2, or the address of the `modpoll` prefix of profile 0.2 |
+| `profile-version`, `vocabulary-alias` | Another version than 1.0, or an alias bound otherwise or not at all |
+| `placeholder-unbound`, `placeholder-malformed` | A placeholder without a value, or a broken one |
+| `reserved-field`, `unknown-field` | A [reserved](#reserved-keys) field on a Form, or any other [unknown field](#unknown-fields) |
+| `import`, `root-feature` | An [unsupported feature](#unsupported-features) |
+| `security-scheme`, `security-undefined` | A scheme other than `nosec`, or an unknown name in `security` |
+| `title-blank` | No title or a blank one |
+| `info-object`, `info-size` | [`modpoll:info`](#remarks) that is no object, or too large |
+| `tag-form`, `tag-channel`, `tag-second`, `tag-repeated`, `tag-place` | A [reading tag](#reading-tags) with a wrong name or channel number, two on a property, one reading twice, or elsewhere |
+| `document-kind` | A TD Form without `href` |
+| `schema` | What only a JSON Schema refuses, such as a missing member, a wrong JSON type or a value outside its list |
+| `removed-codec` | The codec `bool`, `bool8` or `bool16` |
+| `codec`, `raw-type-missing` | A codec on another raw type, or `xsd:hexBinary` without codec |
+| `span`, `group-span` | A span or integer of a Form or block that is not allowed |
+| `group-member`, `group-member-span`, `property-ungrouped` | A member that is unknown or listed twice, outside its group, or a property in no group |
+| `href-invalid`, `href-disagrees`, `unit-id-inconsistent` | See `href` above |
+| `operation`, `forms-cover-access`, `read-only-table` | A second or not allowed operation, a missing one, or a writable property in a read-only table |
+| `forms-disagree`, `offset-forms` | Read and write Form that differ, or differ in the offset; `field` is the offset of the write Form |
+| `boolean-property`, `boolean-scalar-quantity` | `xsd:boolean` and the property type do not fit, or a scalar boolean of more than one |
+| `bit-raw-type` | `modpoll:bit` outside a register `xsd:unsignedShort` |
+| `property-type` | Another property type than the table allows, or a fractional multiplier on an `integer` |
+| `boolean-multiplier`, `multiplier` | A multiplier on an `xsd:boolean` point, or on a string or `modpoll:bit` point |
+| `multiplier-digits`, `multiplier-range`, `multiplier-number`, `multiplier-text` | Too many digits, outside the range, a JSON number that must be a string, or a decimal with space or a line break around it |
+| `offset-not-numeric`, `offset-integer`, `offset-digits`, `offset-range`, `offset-number`, `offset-text` | The same for the offset, which only a numeric point of a fitting type may have |
+| `byte-length-not-string`, `quantity-width` | `modpoll:byteLength` on another type, or a quantity or byte length that does not fit |
+| `bit-packing-missing`, `bit-packing-misplaced` | See `modpoll:bitPacking` above |
+| `media-type` | A `contentType` parameter that is not allowed |
+
+When a document breaks several rules, the name is that of the first in this order: version and aliases,
+placeholders, unknown fields, `document-kind`, `info-object`, `removed-codec` and the `-text` rules, the schemas,
+then the others.
 
 ### Acceptance vectors
 

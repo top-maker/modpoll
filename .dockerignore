@@ -10,3 +10,4 @@
 **/.interop
 packages/modsim/output
 packages/modsim/contrib/**/*.pdf
+**/node_modules
