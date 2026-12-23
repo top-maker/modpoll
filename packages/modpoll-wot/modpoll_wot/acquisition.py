@@ -48,7 +48,7 @@ class Member:
     readable: bool = True
     writable: bool = False
     unit: str | None = None
-    byte_order: str | None = None
+    byte_order: str = "BE_BE"
     physical_bits: bool = False
     bit_count: int | None = None
     scalar: bool = False
@@ -63,9 +63,6 @@ class Group:
     table: str
     start: int
     quantity: int
-    # Always "BE_BE": byte and word order are per member (Member.byte_order). Kept until the
-    # next breaking release, which removes it together with modpoll's last reader.
-    byte_order: str
     members: tuple[Member, ...]
 
 

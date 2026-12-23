@@ -24,7 +24,7 @@ def _refuse_reserved(key, path):
 
 
 def _check_nested(value, path):
-    """Refuse project and Modbus fields and tags in ``value``, at any depth."""
+    """Refuse imports and project and Modbus fields and tags in ``value``, at any depth."""
     if isinstance(value, list):
         for index, item in enumerate(value):
             _check_nested(item, f"{path}/{index}")
@@ -33,6 +33,10 @@ def _check_nested(value, path):
     for key, item in value.items():
         place = path + json_pointer(key)
         _refuse_reserved(key, path)
+        if key == "tm:ref":
+            raise AcquisitionError(
+                f"{place}: imports are not supported; write the imported fields here"
+            )
         if key.startswith(("modpoll:", "modv:")):
             raise AcquisitionError(
                 f"{place}: unsupported field outside Forms and read blocks"
@@ -83,8 +87,8 @@ def check_fields(document):
     """Check the fields of a document that matches its W3C schema.
 
     The extension schema refuses the unknown fields of Forms and read blocks. Here are the
-    rules it cannot express: reserved names, removed codecs, fields in every other place, and
-    remarks.
+    rules it cannot express: reserved names, imports, removed codecs, fields in every other
+    place, and remarks.
     """
     if INFO in document:
         _check_info(document[INFO])

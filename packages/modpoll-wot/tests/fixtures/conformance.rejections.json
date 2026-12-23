@@ -129,6 +129,11 @@
     {"rule": "multiplier-number", "field": "/properties/i16_scaled/forms/0/modpoll:multiplier", "patch": [{"op": "replace", "path": "/properties/i16_scaled/forms/0/modpoll:multiplier", "value": 9007199254741000}]},
     {"rule": "multiplier-number", "field": "/properties/i16_scaled/forms/0/modpoll:multiplier", "patch": [{"op": "replace", "path": "/properties/i16_scaled/forms/0/modpoll:multiplier", "value": -9007199254741000}]},
     {"rule": "multiplier-number", "field": "/properties/i16_scaled/forms/0/modpoll:multiplier", "patch": [{"op": "replace", "path": "/properties/i16_scaled/forms/0/modpoll:multiplier", "value": 1e+16}]},
-    {"rule": "multiplier-text", "field": "/properties/i16_scaled/forms/0/modpoll:multiplier", "patch": [{"op": "replace", "path": "/properties/i16_scaled/forms/0/modpoll:multiplier", "value": "0.1\n"}]}
+    {"rule": "multiplier-text", "field": "/properties/i16_scaled/forms/0/modpoll:multiplier", "patch": [{"op": "replace", "path": "/properties/i16_scaled/forms/0/modpoll:multiplier", "value": "0.1\n"}]},
+    {"rule": "import", "field": "/properties/i16_scaled/tm:ref", "patch": [{"op": "add", "path": "/properties/i16_scaled/tm:ref", "value": "https://example.com/base.tm.json#/properties/a"}]},
+    {"rule": "import", "field": "/properties/i16_scaled/oneOf/0/tm:ref", "patch": [{"op": "add", "path": "/properties/i16_scaled/oneOf", "value": [{"tm:ref": "https://example.com/base.tm.json#/properties/a"}]}]},
+    {"rule": "import", "field": "/schemaDefinitions/a/tm:ref", "patch": [{"op": "add", "path": "/schemaDefinitions", "value": {"a": {"tm:ref": "https://example.com/base.tm.json#/properties/a"}}}]},
+    {"rule": "import", "field": "/tm:ref", "patch": [{"op": "add", "path": "/tm:ref", "value": "https://example.com/base.tm.json#/properties/a"}]},
+    {"rule": "security-scheme", "field": "/securityDefinitions/unused/scheme", "patch": [{"op": "add", "path": "/securityDefinitions", "value": {"nosec_sc": {"scheme": "nosec"}, "unused": {"scheme": "basic"}}}]}
   ]
 }

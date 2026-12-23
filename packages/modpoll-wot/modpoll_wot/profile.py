@@ -261,7 +261,13 @@ def instantiate(document, *, host=None, port=None, unit_id=None, parameters=None
     if isinstance(security, str):
         security = [security]
     definitions = td.get("securityDefinitions", {})
-    if any(definitions.get(name, {}).get("scheme") != "nosec" for name in security):
+    for name, definition in definitions.items():
+        if definition.get("scheme") != "nosec":
+            place = json_pointer("securityDefinitions", name, "scheme")
+            raise AcquisitionError(
+                f"{place}: this Modbus configuration subset supports only nosec"
+            )
+    if any(name not in definitions for name in security):
         raise AcquisitionError("this Modbus configuration subset supports only nosec")
     for key in (
         "actions",
@@ -474,7 +480,7 @@ def instantiate(document, *, host=None, port=None, unit_id=None, parameters=None
                 )
             members.append(replace(validated[name], offset=mapping[1] - start))
             seen.add(name)
-        groups.append(Group(ENTITIES[entity], start, count, "BE_BE", tuple(members)))
+        groups.append(Group(ENTITIES[entity], start, count, tuple(members)))
     if seen != properties.keys():
         raise AcquisitionError(
             "every property must belong to exactly one acquisition group"

@@ -22,6 +22,7 @@
     {"case": "tag-other-vocabulary-alone", "patch": [{"op": "add", "path": "/properties/u32_be/@type", "value": "saref:Voltage"}]},
     {"case": "tag-group", "patch": [{"op": "add", "path": "/properties/u32_be/@type", "value": "modpoll:reading/pv-voltage/mppt-9"}, {"op": "add", "path": "/properties/u32_word_swap/@type", "value": "modpoll:reading/pv-voltage/mppt-10"}, {"op": "add", "path": "/properties/u32_byte_swap/@type", "value": "modpoll:reading/pv-voltage/mppt"}], "readings": {"u32_be": {"reading": "pv-voltage/mppt-9", "group": "pv-voltage/mppt", "channel": 9}, "u32_word_swap": {"reading": "pv-voltage/mppt-10", "group": "pv-voltage/mppt", "channel": 10}, "u32_byte_swap": {"reading": "pv-voltage/mppt", "group": null, "channel": null}}},
     {"case": "write-only-point", "patch": [{"op": "add", "path": "/properties/setpoint", "value": {"@type": "modpoll:reading/setpoint", "type": "integer", "writeOnly": true, "forms": [{"op": "writeproperty", "modv:entity": "HoldingRegister", "modv:address": 0, "modv:quantity": 1, "modv:type": "xsd:unsignedShort"}]}}, {"op": "add", "path": "/modpoll:acquisition/0/modpoll:members/9", "value": "setpoint"}], "points": {"setpoint": null}},
-    {"case": "content-type-parameters", "patch": [{"op": "replace", "path": "/properties/u32_be/forms/0/contentType", "value": "application/octet-stream;length=4;signed=false;byteSeq=BIG_ENDIAN"}]}
+    {"case": "content-type-parameters", "patch": [{"op": "replace", "path": "/properties/u32_be/forms/0/contentType", "value": "application/octet-stream;length=4;signed=false;byteSeq=BIG_ENDIAN"}]},
+    {"case": "import-name-in-info", "patch": [{"op": "add", "path": "/modpoll:info", "value": {"tm:ref": "https://example.com/base.tm.json#/properties/a"}}]}
   ]
 }

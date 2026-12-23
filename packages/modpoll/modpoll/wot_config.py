@@ -58,7 +58,7 @@ def create_devices(model):
             function_codes[group.table],
             group.start,
             group.quantity,
-            group.byte_order,
+            "BE_BE",  # each point has its own order
         )
         for member in group.members:
             address = str(group.start + member.offset)

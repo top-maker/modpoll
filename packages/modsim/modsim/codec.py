@@ -31,7 +31,7 @@ class Codec:
         self.bits = member.physical_bits
         self.dtype = member.data_type
         self.span = member.bit_count if self.bits else member.width
-        self.order = member.byte_order or group.byte_order
+        self.order = member.byte_order
         self.factor = (
             Fraction(str(member.multiplier))
             if member.multiplier is not None

@@ -15,8 +15,8 @@ Every Thing Model and Thing Description needs two new identifiers:
 - in `@context`, `"modpoll": "https://w3id.org/modpoll/vocab#"` instead of the old address.
 
 An old document is refused with a message that names both. Fingerprints stay the same. Documents with the codecs
-`bool`, `bool8` or `bool16`, unknown `modpoll:` fields, or a multiplier of more than 15 significant digits need more
-changes: see [What changed and what you must do](https://github.com/top-maker/modpoll/blob/modpoll-wot-v0.8.0a1/packages/modpoll-wot/CONTRACT.md#what-changed-and-what-you-must-do).
+`bool`, `bool8` or `bool16`, unknown `modpoll:` fields, `tm:ref` imports, a security scheme other than `nosec`, or a multiplier of more than
+15 significant digits need more changes: see [What changed and what you must do](https://github.com/top-maker/modpoll/blob/modpoll-wot-v0.8.0a1/packages/modpoll-wot/CONTRACT.md#what-changed-and-what-you-must-do).
 CSV configurations are not affected.
 
 ### Verification reports

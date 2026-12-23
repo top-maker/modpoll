@@ -239,21 +239,21 @@
         {
           "point": "process_value",
           "field": "modpoll:multiplierRegister",
-          "reason": "The raw value has no decimal point. The factor is 10^-n, with n (0 to 3) in Decimal Point Monitor at 0x0420. The unit is °C or °F by Temperature Unit; the default is °C (H174 page 157).",
+          "reason": "The raw value has no decimal point. The factor is 10^-n, with n (0 to 3) in Decimal Point Monitor at 0x0420. The unit is °C or °F by Temperature Unit, which this field cannot express. A model with the unit °C would assume that the setting still has its default, °C (H174 page 157).",
           "address": "0x0000",
           "page": 96
         },
         {
           "point": "internal_set_point",
           "field": "modpoll:multiplierRegister",
-          "reason": "The raw value has no decimal point. The factor is 10^-n, with n (0 to 3) in Decimal Point Monitor at 0x0420. The unit is °C or °F by Temperature Unit; the default is °C (H174 page 157).",
+          "reason": "The raw value has no decimal point. The factor is 10^-n, with n (0 to 3) in Decimal Point Monitor at 0x0420. The unit is °C or °F by Temperature Unit, which this field cannot express. A model with the unit °C would assume that the setting still has its default, °C (H174 page 157).",
           "address": "0x0004",
           "page": 96
         },
         {
           "point": "set_point",
           "field": "modpoll:multiplierRegister",
-          "reason": "The raw value has no decimal point. The factor is 10^-n, with n (0 to 3) in Decimal Point Monitor at 0x0420. The unit is °C or °F by Temperature Unit; the default is °C (H174 page 157).",
+          "reason": "The raw value has no decimal point. The factor is 10^-n, with n (0 to 3) in Decimal Point Monitor at 0x0420. The unit is °C or °F by Temperature Unit, which this field cannot express. A model with the unit °C would assume that the setting still has its default, °C (H174 page 157).",
           "address": "0x0106",
           "page": 96
         },

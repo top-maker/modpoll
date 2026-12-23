@@ -79,12 +79,15 @@ with modpoll-wot, modpoll and modsim. After the changes, check each document wit
 | So the output and the fingerprints of those points differ | Each item is now a value of its own, not an entry of an array: adapt what reads the output, and rewrite simulation data for the old property. The new points and the model have new fingerprints |
 | Unknown `modpoll:` and `modv:` fields are refused everywhere, also inside nested objects such as `items` or a security definition, where some were ignored before | Delete the field that the message names. Keep a remark in [`modpoll:info`](profile.md#remarks) in the root; nothing that affects a reading belongs there |
 | A value of `@type` that starts with `modpoll:` must be a [reading tag](profile.md#reading-tags) on a property | Delete any other such value |
+| An import with `tm:ref` is refused; before, it was ignored | Copy the fields of the imported definition into the property and delete `tm:ref`. Compare the values: the imported fields had no effect until now |
+| Every security definition must have the scheme `nosec`, also one that `security` does not name | Delete the other definitions; they had no effect |
 | A property name has at most 128 characters | Shorten longer names, in `properties` and in the read block. The fingerprints stay the same |
 | [Multiplier](profile.md#multiplier): at most 15 significant digits; zero or a magnitude from 1e-30 to 1e30; a JSON number at most 2^53 − 1 | Write a larger JSON number as a decimal string. Round a value with more digits; that changes the fingerprint. A magnitude outside the range is no longer supported |
 | Only [report schema 6](profile.md#verification-reports) is accepted; reports of schemas 3 to 5 are refused | Read the device again, with `modpoll --config THING-MODEL --tcp HOST --report report.json` or your serial options. A receiving service that knows only schema 5 refuses the new report; modpoll keeps the file |
 | `modpoll --report` reads chosen points, not the whole model: the tagged and identity points, or else all of at most 32 readable points | For a larger model without tags, name up to 32 points with `--points NAME,...`. Points that were not chosen affect neither the report nor the exit code |
 | `--export` is refused with `--report` when a block is left out | Export in a run without `--report` |
 | `--confirm all` and `--reject all` are removed, and modpoll no longer asks one question about all values | Name each point you compared with the device: `--confirm NAME ...` and `--reject NAME ...`, or answer the two questions on a terminal |
+| Python: `Group` has no `byte_order`; it was always `BE_BE` | Use `Member.byte_order`, which every point has |
 | Python: the profile version is `1.0`; `validate_report` accepts only schema 6, which has 1 to 32 points and a `const` on each identity point that was read | Compare with `PROFILE_VERSION`, not with a literal; write reports as schema 6 |
 
 If none of the other rows applies to a document, the two identifiers are the only change, and its point and model
