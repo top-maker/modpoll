@@ -44,7 +44,7 @@ def scalar(dtype="uint16", type_="integer"):
             {
                 "modv:type": "xsd:hexBinary",
                 "modpoll:codec": dtype,
-                "modv:quantity": 2 if dtype == "bool16" else 1,
+                "modv:quantity": 1,
             }
         )
     return {
@@ -94,19 +94,20 @@ class ContractTests(unittest.TestCase):
                 )
 
     def test_boolean_arrays_and_register_bits(self):
-        for entity in ("Coil", "DiscreteInput", "HoldingRegister", "InputRegister"):
-            for dtype in ("bool", "bool8", "bool16"):
-                with self.subTest(entity=entity, dtype=dtype):
-                    d = scalar(dtype, "array")
-                    prop = d["properties"]["value"]
-                    prop["items"] = {"type": "boolean"}
-                    form = prop["forms"][0]
-                    form["modv:entity"] = entity
-                    d["modpoll:acquisition"][0]["modv:entity"] = entity
-                    if entity in ("Coil", "DiscreteInput"):
-                        form.pop("modpoll:codec")
-                        form.update({"modv:type": "xsd:boolean", "modv:quantity": 16})
-                    self.assertTrue(parse_model(d).groups[0].members[0].readable)
+        for entity in ("Coil", "DiscreteInput"):
+            with self.subTest(entity=entity):
+                d = scalar(type_="array")
+                prop = d["properties"]["value"]
+                prop["items"] = {"type": "boolean"}
+                prop["forms"][0].update(
+                    {
+                        "modv:entity": entity,
+                        "modv:type": "xsd:boolean",
+                        "modv:quantity": 16,
+                    }
+                )
+                d["modpoll:acquisition"][0]["modv:entity"] = entity
+                self.assertTrue(parse_model(d).groups[0].members[0].readable)
         for bit in (0, 15):
             d = scalar(type_="boolean")
             d["properties"]["value"]["forms"][0]["modpoll:bit"] = bit

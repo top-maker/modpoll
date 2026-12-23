@@ -1,6 +1,7 @@
 """Point fingerprints and verification report contract."""
 
 from copy import deepcopy
+from decimal import Decimal, localcontext
 from hashlib import sha256
 import json
 from pathlib import Path
@@ -16,6 +17,7 @@ from modpoll_wot import (
     identity_constants,
     identity_result,
     model_fingerprint,
+    parse_model,
     point_fingerprints,
     validate_report,
 )
@@ -31,14 +33,24 @@ def numeric():
 
 
 # modsim.tm.json is the 37-point fixture modpoll compares with 1.x; conformance.tm.json (SIM-08)
-# adds every byte and word order and each profile extension.
+# adds every byte and word order and each profile extension; edge-cases.tm.json adds the values at
+# the limits. A write-only property has null instead of a canonical text and a fingerprint.
 @pytest.mark.parametrize(
-    "vector_file", ["modsim.fingerprints.json", "conformance.fingerprints.json"]
+    "vector_file",
+    [
+        "modsim.fingerprints.json",
+        "conformance.fingerprints.json",
+        "edge-cases.fingerprints.json",
+    ],
 )
 def test_shared_vectors_pin_the_canonical_encoding(vector_file):
     vectors = json.loads((FIXTURES / vector_file).read_bytes())
     _, effective = instantiate(json.loads((FIXTURES / vectors["model"]).read_bytes()))
-    for name, expected in vectors["points"].items():
+    points = {name: point for name, point in vectors["points"].items() if point}
+    assert vectors["points"].keys() == effective["properties"].keys()
+    for name in vectors["points"].keys() - points.keys():
+        assert canonical_point(effective["properties"][name]) is None
+    for name, expected in points.items():
         point = canonical_point(effective["properties"][name])
         canonical = json.dumps(
             point, sort_keys=True, separators=(",", ":"), ensure_ascii=False
@@ -49,8 +61,8 @@ def test_shared_vectors_pin_the_canonical_encoding(vector_file):
             expected["fingerprint"] == "pf1:" + sha256(canonical.encode()).hexdigest()
         )
     payload = (FIXTURES / vectors["model"]).read_bytes()
-    assert vectors["points"].keys() == point_fingerprints(payload).keys()
-    unique = sorted({point["fingerprint"] for point in vectors["points"].values()})
+    assert points.keys() == point_fingerprints(payload).keys()
+    unique = sorted({point["fingerprint"] for point in points.values()})
     encoded = json.dumps(unique, separators=(",", ":")).encode()
     assert vectors["fingerprint"] == "mf1:" + sha256(encoded).hexdigest()
     assert model_fingerprint(payload) == vectors["fingerprint"]
@@ -109,6 +121,23 @@ def test_multiplier_is_compared_as_a_decimal():
     assert with_multiplier(0.1) == with_multiplier("0.10") == with_multiplier("1E-1")
     assert with_multiplier(100) == with_multiplier("1e2")
     assert with_multiplier(0.1) != with_multiplier(0.01)
+
+
+def test_the_decimal_context_of_the_caller_does_not_round_a_multiplier():
+    vectors = json.loads((FIXTURES / "edge-cases.fingerprints.json").read_bytes())
+    payload = (FIXTURES / vectors["model"]).read_bytes()
+    with localcontext() as context:
+        context.prec = 3
+        context.Emax = 5
+        context.Emin = -5
+        assert model_fingerprint(payload) == vectors["fingerprint"]
+        members = {
+            member.property: member.multiplier
+            for group in parse_model(json.loads(payload)).groups
+            for member in group.members
+        }
+    assert members["multiplier_digits_15"] == Decimal("123.456789012345")
+    assert members["multiplier_smallest"] == Decimal("1e-30")
 
 
 def test_write_only_points_have_no_fingerprint():

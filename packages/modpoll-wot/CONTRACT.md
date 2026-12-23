@@ -21,7 +21,9 @@ Make two replacements in each Thing Model or Thing Description:
 | `"modpoll:version": "0.2"` | `"modpoll:version": "1.0"` |
 | `"modpoll": "https://top-maker.github.io/modpoll/vocab/wot-modbus#"` in `@context` | `"modpoll": "https://w3id.org/modpoll/vocab#"` |
 
-Nothing else has to change unless the document uses a removed codec. A document with an old identifier is
+Nothing else has to change unless the document uses a removed codec: replace `bool`, `bool8` and `bool16` by
+[`modpoll:bit` points](profile.md#bits-of-a-register). A multiplier must be within the
+[limits](profile.md#multiplier) of the format. A document with an old identifier is
 refused with a message that names both replacements. Neither value is part of a fingerprint, so point and
 model fingerprints stay the same. The version names the format, not the package.
 
@@ -35,7 +37,7 @@ addresses, and derive Unit ID consistently from Forms/instance arguments.
 Then use the identifiers of 1.0; changing only them is insufficient. Preserve known input/output
 vectors and revalidate the result; there is no implicit legacy conversion.
 
-Retained float16, packed-bit and register boolean codecs are explicit profile
+Retained float16 and packed-bit codecs are explicit profile
 1.0 features, not profile 0.1 document support. Their semantics and third-party
 export limits remain documented in the profile.
 
@@ -45,7 +47,7 @@ been removed. Shared member/type checks validate the current profile directly. T
 access rules, aliases, ordering and conversions.
 
 Package version and executable profile version are distinct. Profile 1.0 keeps
-the semantics of profile 0.2 under new identifiers.
+the semantics of profile 0.2 under new identifiers, without the codecs `bool`, `bool8` and `bool16`.
 
 ## Version 0.7.0a4
 

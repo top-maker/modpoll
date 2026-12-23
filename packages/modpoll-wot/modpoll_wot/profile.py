@@ -11,6 +11,7 @@ from .acquisition import (
     PROFILE_VERSION,
     AcquisitionError,
     Group,
+    multiplier_text,
     type_width,
     validate_member,
 )
@@ -18,7 +19,12 @@ from .endpoint import _authority, _td_endpoint
 from .fields import INFO, check_fields
 from .loading import _check_depth, _document_kind
 from .readings import parse_reading_tags
-from .validation import validate_standard, validate_extension, validate_modbus
+from .validation import (
+    json_pointer,
+    validate_extension,
+    validate_modbus,
+    validate_standard,
+)
 
 # Identifiers of profile 0.2, recognized only to say how to migrate.
 OLD_VERSION = "0.2"
@@ -92,7 +98,7 @@ def _codec(form, prop, count, bits, path):
     if special is not None:
         if (
             raw != "xsd:hexBinary"
-            or special not in ("float16", "bool", "bool8", "bool16")
+            or special != "float16"
             or bits
         ):
             raise AcquisitionError(f"{path}: unsupported or redundant codec")
@@ -303,7 +309,7 @@ def instantiate(document, *, host=None, port=None, unit_id=None, parameters=None
             raise AcquisitionError(f"{path}: a property needs Forms")
         ops_seen, mapping = set(), None
         bound_forms = []
-        for form in forms:
+        for index, form in enumerate(forms):
             entity = form.get("modv:entity")
             if entity not in (
                 "Coil",
@@ -352,6 +358,14 @@ def instantiate(document, *, host=None, port=None, unit_id=None, parameters=None
             if any(type(flag) is not bool for flag in endian):
                 raise AcquisitionError(f"{path}: invalid byte order")
             dtype, scalar = _codec(form, prop, count, bits, path)
+            if "modpoll:multiplier" in form:
+                try:
+                    multiplier_text(form["modpoll:multiplier"])
+                except AcquisitionError as exc:
+                    field = json_pointer(
+                        "properties", name, "forms", index, "modpoll:multiplier"
+                    )
+                    raise AcquisitionError(f"{field}: {exc}") from None
             _validate_media(form, prop, dtype, scalar, bits, endian, path)
             allowed = ([] if prop.get("writeOnly") else ["readproperty"]) + (
                 [] if prop.get("readOnly") else ["writeproperty"]

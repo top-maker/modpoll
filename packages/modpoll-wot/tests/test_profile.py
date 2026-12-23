@@ -159,13 +159,6 @@ class ProfileTests(unittest.TestCase):
             ),
             ("string3", "xsd:string", {"modpoll:byteLength": 3}, {"type": "string"}, 2),
             ("bool", "xsd:unsignedShort", {"modpoll:bit": 15}, {"type": "boolean"}, 1),
-            (
-                "bool16",
-                "xsd:hexBinary",
-                {"modpoll:codec": "bool16"},
-                {"type": "array", "items": {"type": "boolean"}},
-                2,
-            ),
         ]:
             d = numeric()
             form = {

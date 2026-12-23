@@ -134,20 +134,11 @@ def test_numeric_wire_vectors(tmp_path, raw, quantity, kind, value, words):
     assert instance.get("value") == value
 
 
-def test_float16_and_boolean_array_legacy_layout(tmp_path):
+def test_float16_layout(tmp_path):
     half = prop("hexBinary", 1, "number")
     half["forms"][0]["modpoll:codec"] = "float16"
     instance = configure_properties(tmp_path, {"value": half}, {"value": 1.5})
     assert instance.cells["holding_register"][0] == 0x3E00
-    for codec, quantity, values, expected in [
-        ("bool8", 1, [True] + [False] * 6 + [True], [0x8100]),
-        ("bool16", 2, [True] + [False] * 6 + [True, True] + [False] * 7, [0x8101, 0]),
-    ]:
-        mapping = prop("hexBinary", quantity, "array")
-        mapping["forms"][0]["modpoll:codec"] = codec
-        instance = configure_properties(tmp_path, {"value": mapping}, {"value": values})
-        assert list(instance.cells["holding_register"].values()) == expected
-        assert instance.get("value") == values
 
 
 @pytest.mark.parametrize(
@@ -294,17 +285,19 @@ def test_internal_alias_constraints_and_failed_batch_rollback(tmp_path):
     assert instance.get("word") == 0
 
 
-def test_legacy_bool16_full_span_write_preserves_padding(tmp_path):
-    mapping = prop("hexBinary", 2, "array")
-    mapping["forms"][0]["modpoll:codec"] = "bool16"
-    instance = configure_properties(tmp_path, {"value": mapping})
+def test_register_write_with_an_unconfigured_bit_changes_nothing(tmp_path):
+    flags = {}
+    for name, address, bit in (("low", 0, 0), ("high", 0, 15), ("next", 1, 8)):
+        flags[name] = prop("unsignedShort", 1, "boolean", address=address)
+        flags[name]["forms"][0]["modpoll:bit"] = bit
+    instance = configure_properties(tmp_path, flags)
     context = RuntimeContext([instance])
-    assert asyncio.run(context.async_setValues(1, 16, 0, [0x8101, 0])) is None
-    assert instance.get("value") == [True] + [False] * 6 + [True, True] + [False] * 7
+    assert asyncio.run(context.async_setValues(1, 16, 0, [0x8001, 0])) is None
+    assert [instance.get(name) for name in flags] == [True, True, False]
     assert (
         asyncio.run(context.async_setValues(1, 16, 0, [0, 1])) == ExcCodes.ILLEGAL_VALUE
     )
-    assert instance.cells["holding_register"] == {0: 0x8101, 1: 0}
+    assert instance.cells["holding_register"] == {0: 0x8001, 1: 0}
 
 
 @pytest.mark.integration

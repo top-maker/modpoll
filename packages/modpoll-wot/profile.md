@@ -70,17 +70,16 @@ RTU/UDP URLs. A bound TCP instance cannot silently become serial/UDP.
 
 | Form field | Meaning |
 | --- | --- |
-| `modpoll:multiplier` | Finite number/decimal string; engineering = raw × multiplier, including zero/negative values |
+| `modpoll:multiplier` | Number or decimal string, see [multiplier](#multiplier); engineering = raw × multiplier, including zero/negative values |
 | `modpoll:bit` | Bit 0–15 of raw xsd:unsignedShort; boolean property |
-| `modpoll:codec` | float16 or historical register bool/bool8/bool16 array codec, with raw xsd:hexBinary |
+| `modpoll:codec` | float16, with raw xsd:hexBinary |
 | `modpoll:byteLength` | Exact UTF-8 capacity when different from the full register span; bytes, not characters |
 | `modpoll:bitPacking` | legacy-msb for deliberately packed numeric/string bit-table payloads |
 
 Native Coil/DiscreteInput booleans/boolean arrays use xsd:boolean and physical
 counts without an extension. Register boolean scalars use xsd:boolean, quantity 1.
 Register strings apply byte/word order to the padded register span before taking
-the declared byte capacity. Legacy register boolean arrays retain their historical
-byte interpretation and widths. Explicit packed bit codecs retain legacy behavior,
+the declared byte capacity. Explicit packed bit codecs retain legacy behavior,
 including ignoring word order; they are not portable scalar Modbus mappings.
 
 Property schemas are retained in immutable `Model.properties_json` for consumers.
@@ -89,6 +88,35 @@ business ranges on live samples or add inverse engineering-value writes. No
 scheduler, cache or waveform is implied. Unsupported pollingTime/timeout execution,
 inheritance, optional members, imports, root operations and non-nosec security
 fail explicitly. These are defined subset limits, not silent fallback behavior.
+
+### Multiplier
+
+`modpoll:multiplier` is a JSON number or a decimal string such as `"0.1"`, `"-2"` or `"1.5e-3"`. The limits below
+make every accepted value the same decimal in every language. They are checked on the digits as written, before any
+rounding.
+
+- At most 15 significant digits, not counting leading and trailing zeros: `"0.00123000"` has three.
+- Zero, or a magnitude from 1e-30 to 1e30. Both ends are allowed.
+- A JSON number has a magnitude of at most 2^53 − 1 (9007199254740991). Write a larger value as a string.
+
+A JSON number stands for the double that a JSON parser returns. Its digits are those of the shortest decimal that
+gives the same double, which is what `String(value)` in JavaScript and `repr(value)` in Python write. A string is
+never converted to a double for these checks or for a fingerprint.
+
+### Bits of a register
+
+Each bit of a register is a point of its own, a `boolean` property with `modpoll:bit`. Bit 0 is the least
+significant bit of the register after its byte order is applied.
+
+The codecs `bool`, `bool8` and `bool16` of profile 0.2, which read a register as an array of booleans, are removed.
+Replace such a property by one `modpoll:bit` point for each item that you need. In the default byte order:
+
+| Item of the array | Bit of the first register |
+| --- | --- |
+| 0–7 of `bool`, `bool8` and `bool16` | `modpoll:bit` 8–15 |
+| 8–15 of `bool16` | `modpoll:bit` 0–7 |
+
+The second register of `bool16` held no items. The CSV configuration of modpoll keeps its own types of these names.
 
 ## Unknown fields
 
@@ -258,7 +286,7 @@ reduced to this canonical object:
 | `modv:entity`, `modv:address`, `modv:quantity`, `modv:type` | From the Form; quantity is filled with its default |
 | `modv:mostSignificantByte`, `modv:mostSignificantWord` | From the Form, defaulting to true |
 | `modpoll:codec`, `modpoll:bit`, `modpoll:bitPacking` | Only when present |
-| `modpoll:multiplier` | Only when present, as a plain decimal string without exponent or trailing zeros (`0.1`, `100`) |
+| `modpoll:multiplier` | Only when present, as a plain decimal string (`0.1`, `-2.5`, `100`, `0`): no exponent, plus sign or superfluous zeros, one digit before a decimal point, and no sign for zero |
 | `modpoll:byteLength` | Always for `xsd:string`, filled with the full span capacity by default; never otherwise |
 
 The fingerprint is `pf1:` followed by the lowercase SHA-256 hex digest of the
@@ -278,6 +306,84 @@ requires a new prefix.
 [tests/fixtures/conformance.fingerprints.json](https://github.com/top-maker/modpoll/blob/v2/packages/modpoll-wot/tests/fixtures/conformance.fingerprints.json) does the same for
 `conformance.tm.json`, which covers every byte and word order and each Form extension; with
 `conformance.data.json` it is also what the workspace integration tests serve with modsim and read with modpoll.
+[tests/fixtures/edge-cases.fingerprints.json](https://github.com/top-maker/modpoll/blob/v2/packages/modpoll-wot/tests/fixtures/edge-cases.fingerprints.json) does it
+for `edge-cases.tm.json`: scalar booleans in a bit table and in a register, content-type parameters, and multipliers
+at every limit. In this file a write-only property has `null`, because it has no fingerprint. Read the numbers of
+this model from its text: a tool that writes the file again may change them.
+`tests/check-multipliers.mjs` computes the multiplier cases of the three files in JavaScript, without this package.
+
+### Reserved keys
+
+Three Form fields are reserved for later versions of the format, and every document that uses one is refused today.
+Their place in the canonical object is already fixed, so that they cannot change an existing fingerprint:
+
+| Form field | Later meaning | Value in the canonical object |
+| --- | --- | --- |
+| `modpoll:valueOffset` | Constant added after the multiplier | A plain decimal string, written like `modpoll:multiplier`; an offset of zero is left out |
+| `modpoll:multiplierRegister` | Register that holds the factor, or its power of ten | An object with the register's own canonical mapping and how it is used; never a property name, because names do not contribute |
+| `modpoll:invalidValues` | Raw values that mean "no value" | The register bytes as received, in lower-case hexadecimal, as a sorted list without duplicates |
+
+Each example is the canonical object of a signed 16-bit register, shown with line breaks. With an offset of −40:
+
+```json
+{
+  "modpoll:multiplier": "0.1",
+  "modpoll:valueOffset": "-40",
+  "modv:address": 10,
+  "modv:entity": "HoldingRegister",
+  "modv:mostSignificantByte": true,
+  "modv:mostSignificantWord": true,
+  "modv:quantity": 1,
+  "modv:type": "xsd:short",
+  "type": "number"
+}
+```
+
+With a power of ten in register 11. The names `mapping` and `use` inside the object are only an illustration; the
+version that adds the field defines them:
+
+```json
+{
+  "modpoll:multiplierRegister": {
+    "mapping": {
+      "modv:address": 11,
+      "modv:entity": "HoldingRegister",
+      "modv:mostSignificantByte": true,
+      "modv:mostSignificantWord": true,
+      "modv:quantity": 1,
+      "modv:type": "xsd:short",
+      "type": "integer"
+    },
+    "use": "power-of-ten"
+  },
+  "modv:address": 10,
+  "modv:entity": "HoldingRegister",
+  "modv:mostSignificantByte": true,
+  "modv:mostSignificantWord": true,
+  "modv:quantity": 1,
+  "modv:type": "xsd:short",
+  "type": "number"
+}
+```
+
+With two raw values that mean "no value":
+
+```json
+{
+  "modpoll:invalidValues": ["7fff", "8000"],
+  "modv:address": 10,
+  "modv:entity": "HoldingRegister",
+  "modv:mostSignificantByte": true,
+  "modv:mostSignificantWord": true,
+  "modv:quantity": 1,
+  "modv:type": "xsd:short",
+  "type": "integer"
+}
+```
+
+A key is added only when its field is present, so the canonical text of every point without these fields stays the
+same byte for byte. A point with one of them has a key that no older text contains, so it never shares a fingerprint
+with a point that is read differently.
 
 ### Rejection vectors
 
@@ -328,8 +434,11 @@ A verification report records one reading of a Thing Model on a physical device.
 ### Identity points
 
 An identity point is a readable property whose DataSchema declares `const`: the
-value the document gives for this product, such as a meter code or a module
-name. `identity_constants(model)` lists them. A tool compares the value it reads
+value the document gives for this product, such as the manufacturer's name, a
+meter code or a module name. Use `const` only for a point that tells this product
+from others. Do not use it for a value that many products share, such as a
+structure marker or a length: the headers of a SunSpec register map are the same
+in every device that has the map, so a match says nothing about the product. `identity_constants(model)` lists them. A tool compares the value it reads
 with the constant on the local computer and reports only the result, so the
 value itself still never leaves the computer. `identity_result(const, value)`
 applies JSON Schema `const` equality: numbers compare by value (`137` equals

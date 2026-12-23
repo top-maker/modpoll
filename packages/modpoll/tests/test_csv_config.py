@@ -64,6 +64,32 @@ def test_point_names_replace_spaces_and_blank_access_defaults_to_read():
     assert device.points["my_point"] in device.pollerList[0].readablePoints
 
 
+def test_register_boolean_arrays_hold_the_documented_bits():
+    """The profile has no bool, bool8 or bool16 codec; its bit mapping is that of these CSV types."""
+    order = [*range(8, 16), *range(0, 8)]
+    rows = ["device,meter,1", "poll,holding_register,0,2,BE_BE"]
+    rows += [f"ref,{dtype},0,{dtype},r" for dtype in ("bool", "bool8", "bool16")]
+    rows += [f"ref,bit{bit},0:{bit},bool,r" for bit in range(16)]
+    (device,) = parse_csv("\n".join(rows) + "\n", source="<test>")
+
+    class Response:
+        registers = [0xA10E, 0]
+
+        def isError(self):
+            return False
+
+    class Client:
+        def read_holding_registers(self, address, **kwargs):
+            return Response()
+
+    assert device.pollerList[0].poll(Client())
+    bits = [device.points[f"bit{bit}"].val for bit in order]
+    assert bits == [bool(0xA10E >> bit & 1) for bit in order]
+    assert list(device.points["bool16"].val) == bits
+    assert list(device.points["bool8"].val) == bits[:8]
+    assert list(device.points["bool"].val) == bits[:8]
+
+
 def test_csv_unit_id_override():
     (device,), _ = load_devices(str(MODSIM_CSV), timeout=1, unit_id=7)
     assert device.devid == 7
