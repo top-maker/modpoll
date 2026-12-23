@@ -38,9 +38,12 @@ def get_parser():
     )
     verification = parser.add_argument_group(
         "verification",
-        "--report reads every point of one Thing Model once, read-only and "
-        "without retries, and reports which points could be read; --upload "
-        "sends a verification report to ModioHub",
+        "--report reads chosen points of one Thing Model once, read-only and "
+        "without retries, and reports which of them could be read; --upload "
+        "sends a verification report to ModioHub. A report says nothing about "
+        "points it does not list, including the second and later channels of a "
+        "group. A wrong address that answers also passes unless you compare the "
+        "value, and a report cannot prove that a device was read.",
     )
     verification.add_argument(
         "--report",
@@ -49,11 +52,24 @@ def get_parser():
         default=None,
         metavar="FILE",
         help=(
-            "Read every point of the model once and write the verification "
-            "report to FILE ('-' prints it). Without FILE the save location, "
+            "Read the chosen points once and write the verification report to "
+            "FILE ('-' prints it). Chosen are the points with a reading tag (of "
+            "numbered channels only the lowest) or, in a model without tags, all "
+            "points if there are at most 32; identity points are always added. "
+            "See --points. Without FILE the save location, "
             "your judgment of the values and whether to upload are asked "
             "interactively. The report lists each point's result and carries "
             "no address, Unit ID, serial number or value."
+        ),
+    )
+    verification.add_argument(
+        "--points",
+        type=lambda text: [name.strip() for name in text.split(",") if name.strip()],
+        metavar="NAME,...",
+        help=(
+            "The points --report reads, instead of the default choice: property "
+            "names of the Thing Model, separated by commas. Identity points are "
+            "always added; a report holds at most 32 points."
         ),
     )
     verification.add_argument(
@@ -69,8 +85,8 @@ def get_parser():
             "for confirmation and uploaded once you agree; you are signed in "
             "with the browser only when no login exists. Together with "
             "--report, the report of the verification read is uploaded "
-            "instead of only being saved. Only a full read whose identity "
-            "points match can be uploaded."
+            "instead of only being saved. Only a report whose points were all "
+            "read and whose identity points match can be uploaded."
         ),
     )
     verification.add_argument(
@@ -87,7 +103,7 @@ def get_parser():
         nargs="+",
         default=[],
         metavar="POINT",
-        help="Points whose values you checked and found right ('all' for every point), for the report",
+        help="Points whose values you checked and found right ('all' for every point of the report)",
     )
     verification.add_argument(
         "--reject",
