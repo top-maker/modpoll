@@ -121,6 +121,17 @@ Replace such a property by one `modpoll:bit` point for each item that you need. 
 
 The second register of `bool16` held no items. The CSV configuration of modpoll keeps its own types of these names.
 
+## Identity points
+
+An identity point is a readable property whose DataSchema declares `const`: the
+value the document gives for this product, such as the manufacturer's name, a
+meter code or a module name. Use `const` only for a point that tells this product
+from others. Do not use it for a value that many products share, such as a
+structure marker or a length: the headers of a SunSpec register map are the same
+in every device that has the map, so a match says nothing about the product.
+`const` does not contribute to point or model fingerprints: marking an identity
+point later keeps every fingerprint valid.
+
 ## Unknown fields
 
 An unknown field that could affect a reading is refused, and the message gives its place as a JSON Pointer,
@@ -466,14 +477,10 @@ later channels of a group of numbered readings. A wrong address that answers
 also passes unless someone compares the value, and a report cannot prove that a
 device was read.
 
-### Identity points
+### Identity points in a report
 
-An identity point is a readable property whose DataSchema declares `const`: the
-value the document gives for this product, such as the manufacturer's name, a
-meter code or a module name. Use `const` only for a point that tells this product
-from others. Do not use it for a value that many products share, such as a
-structure marker or a length: the headers of a SunSpec register map are the same
-in every device that has the map, so a match says nothing about the product. `identity_constants(model)` lists them. A tool compares the value it reads
+[Identity points](#identity-points) are part of the format; how a report uses them is described here.
+`identity_constants(model)` lists them. A tool compares the value it reads
 with the constant on the local computer and reports only the result, so the
 value read never leaves the computer. `identity_result(const, value)`
 applies JSON Schema `const` equality: numbers compare by value (`137` equals
@@ -483,8 +490,6 @@ Every successfully read identity point carries `identity` and `const`, the
 constant of the Thing Model (never the value read), and no other point does; a
 failed read carries neither. A report with a `mismatch` was read on different
 hardware, so receiving services do not count it.
-`const` does not contribute to point or model fingerprints: marking an identity
-point later keeps every fingerprint valid.
 
 The schema rejects every other field. Endpoints, Unit IDs, serial numbers and
 read values therefore cannot be sent. Configuration notes are free text, so
