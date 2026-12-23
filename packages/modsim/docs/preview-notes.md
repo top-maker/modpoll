@@ -4,6 +4,9 @@
 
 - **Removed:** `--store`, `--slaves` and `--context`. Only their default values were ever accepted; delete them from scripts, or modsim
   exits with code 2.
+- **New:** `--control [HOST:]PORT` for `--config` and `up` starts an HTTP interface that lists the devices and reads, sets and
+  releases their points while modsim runs, read-only points included. It is off by default and every request needs a token. The
+  modsim reference describes it on the page "Control interface".
 
 Modsim 2.0.0a18 pins modpoll-wot 0.8.0a1, which defines profile 1.0 of the Thing Model format. The simulator itself serves the
 same values as before, but **documents need changes.**

@@ -105,7 +105,8 @@ write-only field are rejected, while FC5/6 write echoes remain supported.
 Model read-only measurements may be changed internally but cannot be written by clients.
 `hold` stops a generator or binding for a property after a valid client write until
 restart; `overwrite` permits the next tick to replace it. Scripts define their own write
-response and may deliberately overwrite values.
+response and may deliberately overwrite values. To change any point from outside while modsim runs, also a
+read-only one, use the [control interface](control-interface.md).
 
 ## Local Python behaviors
 

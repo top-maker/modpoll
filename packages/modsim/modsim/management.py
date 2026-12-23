@@ -15,6 +15,7 @@ from typing import Any
 from pymodbus.simulator import DataType, SimData, SimDevice
 from pymodbus.server import ModbusTcpServer
 
+from .control import ControlOptions, control_interface
 from .manifest import Deployment, Instance, load_deployment
 from .runtime import RuntimeContext
 
@@ -190,7 +191,11 @@ async def request(name: str, message: dict) -> dict:
 
 
 async def serve(
-    path: Path, allow_scripts: bool = False, *, detached: bool = False
+    path: Path,
+    allow_scripts: bool = False,
+    *,
+    detached: bool = False,
+    control_options: ControlOptions | None = None,
 ) -> None:
     """Hold the deployment lock through listener and task shutdown."""
     import fcntl
@@ -281,19 +286,23 @@ async def serve(
             await manager.apply(desired)
             if not await server.listen():
                 raise OSError(f"cannot listen on {desired.bind}:{desired.port}")
-            # The lease proves that a leftover socket cannot belong to a live owner.
-            socket_path.unlink(missing_ok=True)
-            control = await asyncio.start_unix_server(
-                handle, path=str(socket_path), limit=MAX_REQUEST
-            )
-            os.chmod(socket_path, 0o600)
-            for signum in (signal.SIGINT, signal.SIGTERM):
-                loop.add_signal_handler(signum, stop.set)
-                signals.append(signum)
-            LOG.info(
-                "Deployment %s ready at %s:%s", desired.name, desired.bind, desired.port
-            )
-            await stop.wait()
+            async with control_interface(control_options, manager.context, "tcp"):
+                # The lease proves that a leftover socket cannot belong to a live owner.
+                socket_path.unlink(missing_ok=True)
+                control = await asyncio.start_unix_server(
+                    handle, path=str(socket_path), limit=MAX_REQUEST
+                )
+                os.chmod(socket_path, 0o600)
+                for signum in (signal.SIGINT, signal.SIGTERM):
+                    loop.add_signal_handler(signum, stop.set)
+                    signals.append(signum)
+                LOG.info(
+                    "Deployment %s ready at %s:%s",
+                    desired.name,
+                    desired.bind,
+                    desired.port,
+                )
+                await stop.wait()
         finally:
             if control:
                 control.close()

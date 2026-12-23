@@ -23,6 +23,8 @@ from pymodbus.simulator import DataType, SimData, SimDevice
 
 from . import __version__
 from .compat import BinaryPayloadBuilder, Endian
+from .control import control_interface
+from .runtime import RuntimeContext
 from .utils import get_commandline, get_utc_time, get_logger
 from .virtual_serial import VirtualSerialPair
 
@@ -167,10 +169,9 @@ async def serve_serial(args: Any) -> None:
         baudrate=args.serial_baud,
         parity=SERIAL_PARITY[args.serial_parity],
     )
+    context = RuntimeContext(getattr(args, "runtimes", []))
     if hasattr(args, "runtimes"):
-        from .runtime import RuntimeContext
-
-        server.context = RuntimeContext(args.runtimes)
+        server.context = context
     tasks: list = []
     try:
         if not await server.listen():
@@ -179,7 +180,8 @@ async def serve_serial(args: Any) -> None:
             asyncio.create_task(device.run())
             for device in getattr(args, "runtimes", [])
         ]
-        await asyncio.gather(server.serving, *tasks)
+        async with control_interface(getattr(args, "control", None), context, "serial"):
+            await asyncio.gather(server.serving, *tasks)
     finally:
         for task in tasks:
             task.cancel()
@@ -207,10 +209,9 @@ async def run_async_server(args: Any) -> Any:
             address=address,
             framer=args.framer,
         )
+        context = RuntimeContext(getattr(args, "runtimes", []))
         if hasattr(args, "runtimes"):
-            from .runtime import RuntimeContext
-
-            server.context = RuntimeContext(args.runtimes)
+            server.context = context
         tasks = []
         try:
             if not await server.listen():
@@ -221,7 +222,10 @@ async def run_async_server(args: Any) -> Any:
                 asyncio.create_task(device.run())
                 for device in getattr(args, "runtimes", [])
             ]
-            await asyncio.gather(server.serving, *tasks)
+            async with control_interface(
+                getattr(args, "control", None), context, "tcp"
+            ):
+                await asyncio.gather(server.serving, *tasks)
         finally:
             for task in tasks:
                 task.cancel()
