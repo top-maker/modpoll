@@ -169,7 +169,15 @@ def test_32_untagged_points_are_all_read(tmp_path):
 
 @pytest.mark.parametrize(
     "extra",
-    [[], ["--export", "values.json"], ["-ovalues.json"], ["--confirm", "p33"]],
+    [
+        [],
+        ["--export", "values.json"],
+        ["-ovalues.json"],
+        ["--confirm", "p33"],
+        ["--mqtt-user", "S3CRET", "--mqtt-pass", "S3CRET"],
+        ["--mqtt-pass=S3CRET", "--mqtt-cl=S3CRET"],
+        ["--mqtt-pa", "S3CRET", "--mqtt-use-tls", "--mqtt-po", "8883"],
+    ],
 )
 def test_33_untagged_points_need_names_and_the_shown_command_works(tmp_path, extra):
     run = Run(tmp_path, plain(33), *extra)
@@ -181,10 +189,22 @@ def test_33_untagged_points_need_names_and_the_shown_command_works(tmp_path, ext
         if line.strip().startswith("modpoll ")
     ]
     words = shlex.split(command)
-    # The command carries the whole command line, the device's address included.
-    run.run({}, argv=words[words.index("-f") :])
+    assert "S3CRET" not in run.out + run.err and "--mqtt" not in command
+    # The command carries the device's address; this run has a device of its own.
+    for flag in ("--tcp", "--tcp-port"):
+        at = words.index(flag)
+        del words[at : at + 2]
+    run.run({}, argv=words[1:])
     assert run.code == 0, run.out + run.err
     assert run.requests
+
+
+def test_names_with_commas_give_no_command_to_copy(tmp_path):
+    document = model(*((10 * n, [f"p,{n}"]) for n in range(1, 34)))
+    run = Run(tmp_path, document)
+    assert run.code == 2 and run.requests == []
+    assert "33 readable points" in run.err and "separates names by commas" in run.err
+    assert "modpoll " not in run.err and "for example" not in run.err
 
 
 @pytest.mark.parametrize(

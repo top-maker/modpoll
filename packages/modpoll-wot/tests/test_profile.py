@@ -389,6 +389,16 @@ class SupportedProfileTests(unittest.TestCase):
                 validate_extension(document)
 
 
+    def test_old_namespace_without_a_version_is_told_how_to_migrate(self):
+        document = numeric()
+        del document["modpoll:version"]
+        document["@context"][1]["modpoll"] = (
+            "https://top-maker.github.io/modpoll/vocab/wot-modbus#"
+        )
+        with self.assertRaisesRegex(AcquisitionError, "identifier of profile 0.2"):
+            parse_model(document)
+
+
 class ProfileSemanticGuardsTests(unittest.TestCase):
     def test_blank_title_is_rejected(self):
         for title in ("", "   "):

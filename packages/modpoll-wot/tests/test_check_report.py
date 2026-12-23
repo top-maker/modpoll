@@ -254,3 +254,14 @@ def test_an_invalid_report_is_refused():
     report["reportVersion"] = 5
     with pytest.raises(ReportError, match="read the device again"):
         check_report(report, [METER])
+
+
+@pytest.mark.parametrize(
+    "stale",
+    [METER.replace(b'"modpoll:version": "1.0"', b'"modpoll:version": "0.2"'), b"{"],
+)
+def test_a_thing_model_that_is_not_valid_does_not_fit(stale):
+    report = report_of(METER, "code", "voltage")
+    assert check_report(report, [stale, METER]).model == METER
+    with pytest.raises(ReportError, match=r"models\[0\]: not a valid Thing Model"):
+        check_report(report, [stale])

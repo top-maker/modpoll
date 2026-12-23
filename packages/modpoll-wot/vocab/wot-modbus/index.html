@@ -36,7 +36,7 @@ describe 0.1 documents.</p>
 <dl>
 <dt id="info">modpoll:info</dt><dd>Optional object in the root of a Thing Model or Thing Description for remarks, at most 16 KiB. Tools do not interpret it, so nothing that affects a reading, an address, writing or safety belongs there.</dd>
 <dt id="reading">modpoll:reading/&lt;name&gt;</dt><dd>Value of <code>@type</code> on a property: the common reading that the point holds, such as <code>modpoll:reading/voltage/l1-n</code>. A catalog owns the lists of readings; the <a href="../../v2/reference/modpoll-wot/profile.html#reading-tags">profile</a> defines the form of a name.</dd>
-<dt id="audit">modpoll:audit</dt><dd>Removed in modpoll 2.0.0a5 and modpoll-wot 0.3.0a3. A full read executes the whole <code>modpoll:acquisition</code> plan.</dd>
+<dt id="audit">modpoll:audit</dt><dd>Removed in modpoll 2.0.0a5 and modpoll-wot 0.3.0a3. A read requests only blocks of the <code>modpoll:acquisition</code> plan; <code>modpoll --report</code> reads only those that hold a chosen point.</dd>
 <dt id="codec">modpoll:codec</dt><dd>Form float16 codec, raw xsd:hexBinary. The register boolean array codecs <code>bool</code>, <code>bool8</code> and <code>bool16</code> of 0.2 are removed; use <code>modpoll:bit</code>.</dd>
 <dt id="byteLength">modpoll:byteLength</dt><dd>Exact UTF-8 byte capacity when different from the full register span.</dd>
 <dt id="bitPacking">modpoll:bitPacking</dt><dd>Explicit legacy-msb packed numeric/string bit-table interpretation.</dd>

@@ -44,7 +44,7 @@ PLACEHOLDER = re.compile(r"\{\{([ -~]+?)\}\}")
 
 def parse_parameters(items):
     """Parse typed CLI bindings once for all consumers, rejecting duplicates."""
-    from .loading import _pairs, _invalid_number
+    from .loading import JSON_HOOKS
 
     result = {}
     for item in items:
@@ -52,9 +52,7 @@ def parse_parameters(items):
             key, value = item.split("=", 1)
             if not key or key in result:
                 raise AcquisitionError("empty or duplicate parameter name")
-            result[key] = json.loads(
-                value, object_pairs_hook=_pairs, parse_constant=_invalid_number
-            )
+            result[key] = json.loads(value, **JSON_HOOKS)
         except (TypeError, ValueError) as exc:
             raise AcquisitionError(f"invalid TM parameter {item!r}: {exc}") from exc
     _check_depth(result)
@@ -209,7 +207,7 @@ def _check_identifiers(document):
         isinstance(item, dict) and item.get("modpoll") == OLD_NAMESPACE
         for item in (context if isinstance(context, list) else [context])
     )
-    if version == OLD_VERSION or (version == PROFILE_VERSION and old_namespace):
+    if version == OLD_VERSION or (old_namespace and version in (None, PROFILE_VERSION)):
         raise AcquisitionError(
             "this document uses an identifier of profile 0.2; write "
             f'"modpoll:version": "{PROFILE_VERSION}" and set the "modpoll" address '

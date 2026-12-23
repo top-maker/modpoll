@@ -28,6 +28,7 @@ import modpoll_wot
 import requests
 
 from . import __version__
+from .arg_parser import get_parser
 from .login import headers as api_headers
 
 MAX_TIMEOUT = 10.0
@@ -315,28 +316,45 @@ def _groups(tags):
 
 
 def _command_with_points(argv, payload, judged):
-    """This command line with --points added, naming a few points of the model."""
+    """This command with --points naming a few points of the model, or None.
+
+    The options come from the parser's own actions, so every spelling of one is
+    recognized. MQTT options, which may hold a password, are left out, and so is
+    --export: it needs every block, which a few points may not cover.
+    """
     readable = list(modpoll_wot.point_fingerprints(payload))
     identity = modpoll_wot.identity_constants(payload)
     # A comma separates names, and a leading hyphen would read as an option.
     usable = [n for n in readable if "," not in n and not n.startswith("-")]
     wanted = [n for n in usable if n in judged]
     wanted += [n for n in usable if n not in identity and n not in wanted][:3]
-    names = wanted[: max(MAX_POINTS - len(identity), 0)]
+    names = wanted[: max(MAX_POINTS - len(identity), 0)] or usable[:1]
+    if not names:
+        return None
+    parser = get_parser()
+    args = parser.parse_args(argv)
     words = []
-    skip = False
-    # Without --export: it needs every block, which a few points may not cover.
-    for word in argv:
-        flag = word.split("=", 1)[0]
-        if skip:
-            skip = False
-        elif word.startswith("-o"):
-            skip = word == "-o"  # -oFILE carries its value
-        elif len(flag) > 2 and "--export".startswith(flag):
-            skip = "=" not in word
+    # argparse has no public list of the actions of a parser.
+    for action in parser._actions:
+        value = getattr(args, action.dest, None)
+        if action.dest.startswith("mqtt_") or action.dest in ("export", "points"):
+            continue
+        if value is None or value == action.default:
+            continue
+        flag = action.option_strings[0]
+        if action.nargs == 0:
+            words.append(flag)
+        elif action.nargs == "+":
+            words += [flag, *value]
         else:
-            words.append(word)
-    command = ["modpoll", *words, "--points", ",".join(names or usable[:1])]
+            # --param is repeated; a bare --report has the value "".
+            for item in value if isinstance(value, list) else [value]:
+                text = str(item)
+                if text.startswith("-") and text != "-":
+                    words.append(f"{action.option_strings[-1]}={text}")
+                else:
+                    words += [flag, text] if text else [flag]
+    command = ["modpoll", *words, "--points", ",".join(names)]
     return subprocess.list2cmdline(command) if os.name == "nt" else shlex.join(command)
 
 
@@ -365,10 +383,16 @@ def restrict_read(handler, args, argv):
                 if tagged
                 else f"This Thing Model has {len(chosen)} readable points and no reading tags"
             )
+            command = _command_with_points(argv, payload, judged)
             raise ValueError(
-                f"{why}, and a report holds at most {MAX_POINTS}. Name the points to read "
-                "with --points NAME,... (the property names of the Thing Model), for example:\n"
-                f"  {_command_with_points(argv, payload, judged)}"
+                f"{why}, and a report holds at most {MAX_POINTS}. "
+                + (
+                    "Name the points to read with --points NAME,... (the property "
+                    f"names of the Thing Model), for example:\n  {command}"
+                    if command
+                    else "No command can be suggested: --points separates names by "
+                    "commas, and no point name of this Thing Model can be written there."
+                )
             )
     elif len(chosen) > MAX_POINTS:
         raise ValueError(
@@ -443,10 +467,6 @@ def build_report(handler, args):
             # The device answered but the answer could not be decoded as this point.
             point["read"] = "not-tested"
         read_ok = point["read"] == "ok"
-        if name in judged and not read_ok:
-            raise ValueError(
-                f"Point {name} was not read successfully, so it cannot be confirmed or rejected"
-            )
         point["expected"] = judged.get(name, "unchecked") if read_ok else "unchecked"
         if read_ok and name in constants:
             point["identity"] = modpoll_wot.identity_result(
@@ -599,6 +619,17 @@ def coverage_line(handler, report):
     if listed == readable:
         return None
     return f"The report lists {listed} of the {readable} readable points of the Thing Model."
+
+
+def unjudged_line(args, report):
+    """The points named with --confirm or --reject whose read failed, or None."""
+    named = {*args.confirm, *args.reject}
+    failed = [
+        p["property"]
+        for p in report["points"]
+        if p["property"] in named and p["read"] != "ok"
+    ]
+    return f"Not judged, because not read: {', '.join(failed)}." if failed else None
 
 
 def identity_lines(handler, report):
