@@ -9,6 +9,15 @@ released from `main` with release-please.
 | modpoll | `modpoll-v<version>`, 2.x prereleases only | [modpoll-release.yml](../.github/workflows/modpoll-release.yml) |
 | modsim | `modsim-v<version>`, 2.x prereleases only | [modsim-release.yml](../.github/workflows/modsim-release.yml) |
 
+## Conditions for stable versions
+
+`mise run release:conditions` checks the [conditions](../packages/modpoll-wot/CONTRACT.md#previews-stable-releases-and-support)
+for the checked-out commit and publishes nothing. It exits non-zero when a condition fails or cannot be determined.
+It needs the network and npm; set `GH_TOKEN` if GitHub limits anonymous requests.
+
+An open `bug` issue that does not describe a reading error of 2.x can be excepted in
+`.github/known-reading-error-exceptions.json`, for example `[{"issue": 123, "reason": "Affects 1.x only"}]`.
+
 ## Steps
 
 1. In one change to `v2`, set the version of every package to release in its `pyproject.toml` (for modsim also

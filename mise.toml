@@ -322,6 +322,10 @@ description = "Build and run the local modsim Docker image"
 depends = ["modsim:docker:build"]
 run = "docker run --rm modsim:dev"
 
+[tasks."release:conditions"]
+description = "Print each condition for the stable versions with its result, and fail unless all hold; publishes nothing (needs network and npm)"
+run = "uv run --locked --no-sync python .github/scripts/release.py conditions"
+
 [tasks."wot:deps"]
 description = "Sync locked modpoll-wot dependencies (preserving other workspace packages in .venv)"
 run = "uv sync --locked --inexact --group dev --package modpoll-wot"

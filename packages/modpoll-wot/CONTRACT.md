@@ -52,16 +52,29 @@ are recorded. A change upstream has no effect until the contract adopts it.
 ## Previews, stable releases and support
 
 There are two kinds of release: previews, numbered such as `0.7.0a4` and installed only when a preview is asked for,
-and stable releases. modpoll-wot 1.0.0 is released when all four conditions hold:
+and stable releases. During previews the format may change. There is no waiting period; the maintainer decides when
+the stable versions are released, once these conditions hold:
 
-1. The Python package and an independent implementation in JavaScript pass the same shared vectors.
-2. The three [trial Thing Models](https://github.com/top-maker/modpoll/tree/v2/packages/modpoll-wot/tests/fixtures/trial)
-   are expressed in this format, or it is shown for each point left out that a compatible extension can express it.
-3. Devices of at least two manufacturers have each been read successfully once.
-4. The contract has not changed for 3 months in a row.
+1. The known format changes are in: [`modpoll:valueOffset`](profile.md#value-offset).
+2. The Python and the JavaScript implementation pass all [shared vectors](#shared-vectors-for-other-implementations).
+3. The three [trial Thing Models](https://github.com/top-maker/modpoll/tree/v2/packages/modpoll-wot/tests/fixtures/trial)
+   are still expressed in this format, and each point left out names the optional extension that can express it.
+4. `check:full` passes on the commit to be released, and no reading error of 2.x is known: no open
+   [issue with the label `bug`](https://github.com/top-maker/modpoll/issues?q=is%3Aissue+is%3Aopen+label%3Abug)
+   describes one. Every open `bug` issue counts, unless the maintainer excepts it with a reason in the
+   [list of exceptions](https://github.com/top-maker/modpoll/blob/v2/.github/known-reading-error-exceptions.json).
 
-After a new major version is released as stable, the previous one gets fixes for wrong readings and security problems
-for 6 months, and nothing else. modpoll 1.x is treated the same way after modpoll 2.0 becomes stable.
+In a checkout of the repository, `mise run release:conditions` prints each condition with its result.
+
+Successful readings of real devices are not a condition. The verification records of the public catalog state them for
+each product.
+
+modpoll-wot 1.0.0, modpoll 2.0.0 and modsim 2.0.0 are released together. Compared with the last preview, only version
+numbers and documents change.
+
+Afterwards a minor version only adds optional parts. An incompatible change needs a new major version, which reads the
+older Thing Models or comes with a converter. After a new major version is released as stable, the previous one,
+modpoll 1.x included, gets fixes for wrong readings and security problems for 6 more months, and nothing else.
 
 ## What changed and what you must do
 
@@ -71,6 +84,7 @@ for 6 months, and nothing else. modpoll 1.x is treated the same way after modpol
 | --- | --- |
 | New optional field [`modpoll:valueOffset`](profile.md#value-offset): a constant added after the multiplier. Earlier versions refuse a document that uses it | Nothing. Existing values and fingerprints stay the same |
 | Python: `Member.value_offset` and the point table field `value_offset` are new, and `scaled_raw` takes an optional offset | Pass the offset wherever you pass the multiplier. `Member.offset` still is the register offset |
+| [Conditions for the stable versions](#previews-stable-releases-and-support): no waiting period and no reading of real devices any more | Nothing |
 
 ### 0.8.0a1
 
