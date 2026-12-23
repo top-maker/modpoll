@@ -483,6 +483,58 @@ every point names a readable property with a matching fingerprint, that
 `identity` and `const` appear exactly on the successfully read identity points,
 and that `const` is the constant of the model.
 
+### Checking a report
+
+A receiver of reports compares a report with the Thing Models that it holds for one product.
+`check_report(report, models)` is the reference for this. `models` holds the exact bytes of each Thing
+Model of the product, the default one first:
+
+```python
+import json
+from pathlib import Path
+from modpoll_wot import ReportError, check_report
+
+report = json.loads(Path("report.json").read_text(encoding="utf-8"))
+models = [Path(name).read_bytes() for name in ("default.tm.json", "extended.tm.json")]
+try:
+    result = check_report(report, models)
+except ReportError as refusal:
+    print(refusal)
+else:
+    print(f"{result.verified} of {result.readings} common readings verified, "
+          f"{result.points} points in the Thing Model")
+```
+
+A report that is not valid is refused. A Thing Model then fits the report when:
+
+1. it has a readable point for every fingerprint in the report, and
+2. every identity point of it is in the report, with `match` and the same `const`, compared as above. Two
+   products can have the same mapping and differ only in this constant.
+
+If several Thing Models fit, the one with the SHA-256 in the report is returned, or else the first. If none
+fits, `ReportError` gives the reason for each. A report is never checked against two Thing Models together.
+Nothing else is checked: the product named in the report, its source and its model fingerprint do not decide.
+Choosing the product when the report names none stays with the caller.
+
+The result has the fitting `model` as given and, from that Thing Model and not from the report:
+
+- `readings`: the number of [common readings](#reading-tags) tagged in it. A group of numbered readings
+  counts once.
+- `verified`: how many of them are verified. A reading is verified when the report has its point with the
+  result `ok` and the value was not `rejected`. A group is verified when at least one of its points was read
+  and none was rejected.
+- `points`: the number of its readable points.
+- `rejected`: the names of its points whose value the user rejected.
+
+Points are matched by fingerprint, so the names in a report may differ from those of the receiver. An entry
+of the report belongs to the point of its name when the fingerprint agrees, and otherwise to every point
+with that fingerprint.
+
+The result does not prove that the Thing Model is verified. It says nothing about points that the report does
+not list, including the other channels of a group. A wrong address that answers passes unless someone
+compared the value, and nothing proves that a device was read at all. Say so wherever the numbers are shown.
+A receiver may set its own minimum.
+
 ## Tool sessions and Workspace references
 
 A tool such as modpoll or modsim signs in to ModioHub with the browser authorization flow

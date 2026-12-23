@@ -34,7 +34,9 @@ from .session import (
 )
 from .verification import (
     REPORT_VERSION,
+    ReportCheck,
     ReportError,
+    check_report,
     identity_constants,
     identity_result,
     model_fingerprint,
@@ -69,6 +71,8 @@ __all__ = [
     "parse_parameters",
     "REPORT_VERSION",
     "ReportError",
+    "ReportCheck",
+    "check_report",
     "identity_constants",
     "identity_result",
     "model_fingerprint",
