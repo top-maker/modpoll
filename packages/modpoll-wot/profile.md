@@ -320,8 +320,12 @@ Their place in the canonical object is already fixed, so that they cannot change
 | Form field | Later meaning | Value in the canonical object |
 | --- | --- | --- |
 | `modpoll:valueOffset` | Constant added after the multiplier | A plain decimal string, written like `modpoll:multiplier`; an offset of zero is left out |
-| `modpoll:multiplierRegister` | Register that holds the factor, or its power of ten | An object with the register's own canonical mapping and how it is used; never a property name, because names do not contribute |
+| `modpoll:multiplierRegister` | Register, or some of its bits, that decides the factor: it holds the factor, its power of ten, or a code for which a table in the field gives the factor | An object with the register's own canonical mapping and how it is used, including such a table; never a property name, because names do not contribute |
 | `modpoll:invalidValues` | Raw values that mean "no value" | The register bytes as received, in lower-case hexadecimal, as a sorted list without duplicates |
+
+With `modpoll:multiplierRegister` the value is always in the fixed unit that the property declares, such as kWh or
+seconds: a code decides only the factor, never the unit. A code that is not in the table gives no value. How the
+table is written is not decided yet.
 
 Each example is the canonical object of a signed 16-bit register, shown with line breaks. With an offset of −40:
 
