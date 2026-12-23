@@ -405,7 +405,7 @@ done
 """
 
 [tasks."integration:test"]
-description = "Run this commit's modsim and modpoll against each other with modpoll-wot's conformance model and node-wot (integration/); part of check:full (needs npm; extra arguments go to pytest)"
+description = "Run this commit's modsim and modpoll against each other with modpoll-wot's conformance model and node-wot, and keep the fingerprints of the pinned public catalog (integration/); part of check:full (needs npm; extra arguments go to pytest)"
 run = """
 #!/usr/bin/env bash
 set -euo pipefail
