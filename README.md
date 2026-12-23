@@ -254,6 +254,8 @@ See [document](https://top-maker.github.io/modpoll/usage.html#Named%20Arguments)
 
 The *modpoll* tool will subscribe to the topic `modpoll/{{device_name}}/set` by default once it successfully connected to MQTT broker, user can write device register(s) via MQTT publish,
 
+> **Warning:** Any MQTT client that can publish to the topic `modpoll/{{device_name}}/set` can write to the device. Restrict publish permission on this topic at your MQTT broker.
+
 - To write a single holding register (address at `40001`)
 
   ```json
