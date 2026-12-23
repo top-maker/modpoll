@@ -9,6 +9,8 @@ services:
       - mosquitto
     volumes:
       - ./examples/modsim.tm.json:/app/config/modsim.tm.json:ro
+    # This stack only reads. To write through MQTT add --allow-write, and restrict the set
+    # topic on the broker: every client that may publish to it can write to the device.
     command: >
       modpoll --daemon --tcp modsim --tcp-port 5020
         --mqtt-host mosquitto

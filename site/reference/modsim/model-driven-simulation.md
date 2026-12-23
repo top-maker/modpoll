@@ -108,6 +108,13 @@ restart; `overwrite` permits the next tick to replace it. Scripts define their o
 response and may deliberately overwrite values. To change any point from outside while modsim runs, also a
 read-only one, use the [control interface](control-interface.md).
 
+## Writes that modpoll decides differently
+
+A write that succeeds on modsim is not always performed by modpoll with `--allow-write`, and the reverse. modsim
+refuses a write that changes a bit of a read-only point, also when a writable point covers it, and a write across two
+read blocks; modpoll can permit both. modsim accepts a write to a part of a point or register; modpoll refuses it.
+See the [comparison](../modpoll/configuration.md#writes-modpoll-and-modsim).
+
 ## Local Python behaviors
 
 ```bash

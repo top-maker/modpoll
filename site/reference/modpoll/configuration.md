@@ -36,8 +36,9 @@ extension, not a W3C standard. The selected subset does not execute arbitrary TD
 The executable contract and its test vectors live in modpoll-wot ([profile](../modpoll-wot/profile.md),
 [contract](../modpoll-wot/contract.md)). Strings, bit selectors, four tables and all four byte/word orders are
 represented by the contract. Model inheritance, optional members, URI templates, non-Modbus forms and security
-schemes other than `nosec` are rejected in this preview subset. The interpreter records access flags; raw MQTT
-write commands keep the 1.x behavior and are not property-based writes.
+schemes other than `nosec` are rejected in this preview subset. With `--allow-write`, raw MQTT
+write commands are performed only inside points declared writable; see
+[MQTT writes](../../guide/read-a-device.md#mqtt-writes).
 
 Standard schema validity alone does not establish device correctness or prove that a general WoT consumer will
 implement the project's acquisition and transform extensions. See
@@ -51,6 +52,19 @@ an exact published modpoll-wot version. See the [profile](../modpoll-wot/profile
 precedence, necessary extensions and external consumer limits. The source example is
 `examples/modsim.tm.json`, with its generated local TCP instance `examples/modsim.generated.td.json`; both keep
 the four original blocks and 37 output references. Generated TDs are instance artifacts.
+
+## Writes: modpoll and modsim
+
+Both tools check a write against the access that the model declares, but with different rules. A write that succeeds
+on modsim is not always performed by modpoll, and the reverse:
+
+| Write | modpoll | modsim |
+| --- | --- | --- |
+| Changes a bit that a read-only point also covers | Performed if writable points cover the whole register | Refused |
+| Covers only a part of a point of several registers | Refused | Accepted if the new value is valid |
+| Covers a register of which only some bits are writable | Refused | Accepted if the other bits do not change |
+| Spans two read blocks next to each other | Performed if every register is writable | Refused |
+| Writes a value that the model does not allow, such as one above `maximum` | Performed: modpoll does not check the value | Refused |
 
 ## Register bits in CSV
 

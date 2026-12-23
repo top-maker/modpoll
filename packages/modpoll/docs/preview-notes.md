@@ -2,6 +2,15 @@
 
 ## Not in 2.0.0a16 yet
 
+- **Incompatible: modpoll no longer writes to a device unless you add `--allow-write`** (it needs `--mqtt-host`). It then
+  performs an MQTT write command only when the command stays inside points declared writable: change `r` to `rw` in a CSV
+  configuration, or remove `readOnly: true` in a Thing Model. A command for a part of a point, or for a register of which
+  only some bits are writable, is refused. See
+  [Writing through MQTT](https://top-maker.github.io/modpoll/v2/guide/migrate-from-v1-csv.html#writing-through-mqtt).
+- Without `--allow-write`, modpoll also removes the subscription that a session kept by the broker still holds, and discards
+  what arrives. With it, modpoll subscribes on every connection, also when the broker kept the session.
+- modpoll no longer logs the payload of write commands. At `--loglevel DEBUG` the Modbus library still logs the frames of
+  the writes that are performed.
 - `--report` no longer asks to send the report anywhere and does not contact a server.
 - The MQTT password can be given in the environment variable `MODPOLL_MQTT_PASSWORD`; `--mqtt-pass` takes precedence.
 - The help marks `--report`, `--points`, `--confirm` and `--reject` as experimental and no longer names the
