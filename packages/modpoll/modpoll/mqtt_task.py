@@ -33,6 +33,7 @@ class MqttHandler:
         insecure: bool = False,
         mqtt_version: str = "5.0",
         log_level: str = "INFO",
+        allow_write: bool = False,
     ):
         self.name = name
         self.host = host
@@ -48,6 +49,8 @@ class MqttHandler:
         self.insecure = insecure
         self.mqtt_version = mqtt_version
         self.loglevel = log_level
+        self.allow_write = allow_write
+        self._discard_warned = False
 
         self.mqtt_client: Optional[MQTTClient] = None
         self.clean_start_or_session = qos == 0
@@ -80,11 +83,15 @@ class MqttHandler:
                 self.logger.info("MQTT session present, reusing existing session")
             else:
                 self.logger.info("Created new MQTT session.")
-                for topic in self.subscribe_topics:
+            for topic in self.subscribe_topics:
+                if self.allow_write:
                     self.logger.info(
                         f"Subscribe to topic: {topic} with QoS: {self.qos}"
                     )
                     client.subscribe(topic, self.qos)
+                else:
+                    # A session that the broker kept may still hold the subscription.
+                    client.unsubscribe(topic)
         else:
             self.logger.warning(f"Connection failed with reason code: {rc}")
 
@@ -101,11 +108,17 @@ class MqttHandler:
         self.logger.debug(f"Message (mid={mid}) published successfully.")
 
     def _on_message(self, client, userdata, message):
+        if not self.allow_write:
+            self.logger.log(
+                logging.DEBUG if self._discard_warned else logging.WARNING,
+                "Discarded an MQTT message (%s): writing to devices is off. "
+                "Start modpoll with --allow-write to perform write commands.",
+                message.topic,
+            )
+            self._discard_warned = True
+            return
         kind = "retained message" if message.retain else "message"
         self.logger.info(f"Receive {kind} ({message.topic})")
-        self.logger.debug(
-            f"Receive {kind} payload ({message.topic}): {message.payload}"
-        )
         msg = (message.topic, message.payload, bool(message.retain))
         try:
             self.rx_queue.put(msg, block=False)

@@ -19,6 +19,7 @@ from .modbus_task import (
 )
 
 from . import __version__, login, verification
+from .write_access import writable_points, write_refusal
 from .utils import set_threading_event, delay_thread, on_threading_event, get_utc_time
 
 
@@ -100,6 +101,7 @@ def process_mqtt_command(topic, payload, retained, topic_pattern, handlers):
         ValueError,
         UnicodeDecodeError,
         json.JSONDecodeError,
+        RecursionError,
     ) as e:
         command_logger.warning("Ignoring invalid MQTT write command: %s", e)
         return False
@@ -116,20 +118,48 @@ def process_mqtt_command(topic, payload, retained, topic_pattern, handlers):
         )
         return False
 
-    handler = matches[0][0]
+    handler, device = matches[0]
+    count = len(value) if isinstance(value, list) else 1
+    reason = write_refusal(device, object_type, address, count)
+    if reason:
+        command_logger.warning(
+            "Refused an MQTT write command: device=%s, table=%s, address=%s: %s",
+            device_name,
+            object_type,
+            address if count == 1 else f"{address}-{address + count - 1}",
+            reason,
+        )
+        return False
     if object_type == "coil":
         success = handler.write_coil(device_name, address, value)
     else:
         success = handler.write_register(device_name, address, value)
     if not success:
         command_logger.warning(
-            "Failed to write %s: device=%s, address=%s, value=%s",
+            "Failed to write %s: device=%s, address=%s",
             object_type,
             device_name,
             address,
-            value,
         )
     return success
+
+
+def _log_write_mode(allow_write, handlers):
+    if not allow_write:
+        logger.info("Writing to devices is off.")
+        return
+    count = sum(
+        len(writable_points(device))
+        for handler in handlers
+        for device in handler.get_device_list()
+    )
+    if count:
+        logger.info("Writing to devices is on. Writable points: %d.", count)
+    else:
+        logger.warning(
+            "Writing to devices is on, but no point is declared writable: "
+            "every write command will be refused."
+        )
 
 
 def _ask_points(prompt, listed, taken=()):
@@ -456,6 +486,8 @@ def app(name="modpoll"):
 
     try:
         verification.validate_args(args)
+        if args.allow_write and not args.mqtt_host:
+            raise ValueError("--allow-write needs --mqtt-host")
     except ValueError as exc:
         logger.error("%s", exc)
         sys.exit(2)
@@ -484,6 +516,7 @@ def app(name="modpoll"):
                 insecure=args.mqtt_insecure,
                 mqtt_version=args.mqtt_version,
                 log_level=args.loglevel,
+                allow_write=args.allow_write,
             )
             if mqtt_handler.setup() and mqtt_handler.connect():
                 logger.info("Connected to MQTT broker.")
@@ -532,6 +565,7 @@ def app(name="modpoll"):
             sys.exit(1)
         if modbus_handlers:
             logger.info(f"Loaded {len(modbus_handlers)} Modbus config(s).")
+            _log_write_mode(args.allow_write, modbus_handlers)
             delay_thread(args.delay)
         else:
             logger.error("No Modbus config(s) defined. Exiting...")

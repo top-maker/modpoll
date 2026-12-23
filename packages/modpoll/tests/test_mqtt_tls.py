@@ -207,6 +207,7 @@ def test_tls_qos2_cli_output_and_command_round_trip(
             namespace + "/{{device_name}}/data",
             "--mqtt-subscribe-topic-pattern",
             namespace + "/+/set",
+            "--allow-write",
             "--loglevel",
             "ERROR",
         ]

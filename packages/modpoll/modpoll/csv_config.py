@@ -114,7 +114,7 @@ def parse_csv(text, *, source, unit_id=None, logger=None):
                 if _validate_point(point, current_poller, logger):
                     if "r" in point.rw.lower():
                         current_poller.add_readable_point(point)
-                    current_device.add_point_mapping(point)
+                    current_device.add_point_mapping(point, current_poller)
                 else:
                     logger.error(
                         "Config line %s: reference failed validation", line_number

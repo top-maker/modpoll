@@ -81,6 +81,7 @@ def test_message_callback_preserves_retained_flag():
         password=None,
         clientid="test_client",
         qos=0,
+        allow_write=True,
     )
 
     class Message:
@@ -94,7 +95,9 @@ def test_message_callback_preserves_retained_flag():
 
 
 def test_message_is_immediately_available_on_default_queue():
-    handler = MqttHandler("test", "localhost", 1883, None, None, None, 0)
+    handler = MqttHandler(
+        "test", "localhost", 1883, None, None, None, 0, allow_write=True
+    )
     message = type("Message", (), {"topic": "a", "payload": b"x", "retain": 0})()
     handler._on_message(None, None, message)
     assert handler.receive() == ("a", b"x", False)
@@ -348,20 +351,68 @@ def test_connect_reports_success_after_connack():
     assert handler.is_connected()
 
 
-def test_received_payload_is_logged_at_debug_not_info(caplog):
+def test_received_payload_is_never_logged(caplog):
     import logging
 
-    handler = MqttHandler("t", "broker.local", 1883, None, None, "c", 0)
+    handler = MqttHandler(
+        "t", "broker.local", 1883, None, None, "c", 0, allow_write=True
+    )
     message = type(
         "M", (), {"retain": 0, "topic": "a/b", "payload": b"\x00\xffsecret"}
     )()
     with caplog.at_level(logging.DEBUG):
         handler._on_message(None, None, message)
     info = [r.getMessage() for r in caplog.records if r.levelno == logging.INFO]
-    debug = [r.getMessage() for r in caplog.records if r.levelno == logging.DEBUG]
     assert any("a/b" in line for line in info)
-    assert not any("secret" in line for line in info)
-    assert any("secret" in line for line in debug)
+    assert "secret" not in caplog.text
+
+
+@pytest.mark.parametrize("session_present", [False, True])
+@pytest.mark.parametrize("allow_write", [False, True])
+def test_every_connection_sets_the_subscription(allow_write, session_present):
+    calls = []
+
+    class Client:
+        def subscribe(self, topic, qos):
+            calls.append(("subscribe", topic, qos))
+
+        def unsubscribe(self, topic):
+            calls.append(("unsubscribe", topic))
+
+    handler = MqttHandler(
+        *("t", "broker.local", 1883, None, None, "c", 1),
+        subscribe_topics=["site/+/command"],
+        allow_write=allow_write,
+    )
+    flags = type("Flags", (), {"session_present": session_present})()
+    expected = (
+        ("subscribe", "site/+/command", 1)
+        if allow_write
+        else ("unsubscribe", "site/+/command")
+    )
+    for _ in range(2):
+        handler._on_connect(Client(), None, flags, 0, None)
+    assert calls == [expected, expected]
+    handler._on_connect(Client(), None, flags, 5, None)
+    assert len(calls) == 2
+
+
+def test_without_writing_messages_are_dropped_and_one_warning_is_logged(caplog):
+    import logging
+
+    handler = MqttHandler("t", "broker.local", 1883, None, None, "c", 0)
+    message = type("M", (), {"retain": 0, "topic": "a/b", "payload": b"secret"})()
+    with caplog.at_level(logging.DEBUG):
+        for _ in range(3):
+            handler._on_message(None, None, message)
+    assert handler.receive() == (None, None, False)
+    assert [record.levelno for record in caplog.records] == [
+        logging.WARNING,
+        logging.DEBUG,
+        logging.DEBUG,
+    ]
+    assert "--allow-write" in caplog.records[0].getMessage()
+    assert "secret" not in caplog.text
 
 
 class TlsClient:

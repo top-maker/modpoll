@@ -4,17 +4,25 @@ Run with MODPOLL_MQTT_INTEGRATION=1 and Docker access. The container publishes
 only on loopback, uses a temporary password file, and is removed at teardown.
 """
 
+from contextlib import contextmanager
+import json
 import os
 import queue
+import signal
 import socket
 import subprocess
+import sys
 import time
 
 import pytest
 from paho.mqtt.client import CallbackAPIVersion, Client, MQTTProtocolVersion
+from paho.mqtt.packettypes import PacketTypes
+from paho.mqtt.properties import Properties
 
 from modpoll.main import process_mqtt_command
 from modpoll.mqtt_task import MqttHandler
+
+from .recording_device import recording_device
 
 pytestmark = [
     pytest.mark.integration,
@@ -99,6 +107,7 @@ def handler(port, version="3.1.1", password="secret"):
         0,
         subscribe_topics=["modpoll/+/set"],
         mqtt_version=version,
+        allow_write=True,
     )
     assert result.setup()
     return result
@@ -180,3 +189,169 @@ def test_authentication_rejection_and_queue_full(broker, caplog):
     bounded._on_message(None, None, message)
     assert bounded.rx_queue.qsize() == 1
     assert "queue is full" in caplog.text
+
+
+TOPIC = "site/meter/command"
+CONFIG = """device,meter,1,,
+poll,holding_register,10,4,BE_BE
+ref,target,10,uint16,rw
+ref,wide,11,uint32,rw
+ref,fixed,13,uint16,r
+"""
+
+
+def command(address, value):
+    return json.dumps(
+        {"object_type": "holding_register", "address": address, "value": value}
+    )
+
+
+def writes(requests):
+    return [request for request in requests if request[0] in (5, 6, 15, 16)]
+
+
+@contextmanager
+def session(port, version, clientid="fixed"):
+    """Connect as modpoll's client ID, and leave a session that the broker keeps."""
+    five = version == "5.0"
+    client = Client(
+        CallbackAPIVersion.VERSION2,
+        client_id=clientid,
+        protocol=MQTTProtocolVersion.MQTTv5 if five else MQTTProtocolVersion.MQTTv311,
+        clean_session=None if five else False,
+    )
+    client.username_pw_set("tester", "secret")
+    received, present, subscribed = [], [], []
+    client.on_connect = lambda c, u, flags, rc, p: present.append(flags.session_present)
+    client.on_message = lambda c, u, message: received.append(message.payload)
+    client.on_subscribe = lambda *args: subscribed.append(True)
+    options = {}
+    if five:
+        # Without an expiry interval an MQTT 5.0 session ends with its connection.
+        options["properties"] = Properties(PacketTypes.CONNECT)
+        options["properties"].SessionExpiryInterval = 3600
+        options["clean_start"] = False
+    client.connect("127.0.0.1", port, **options)
+    client.loop_start()
+    try:
+        wait_for(lambda: present)
+        yield client, received, present[0], subscribed
+    finally:
+        client.disconnect()
+        client.loop_stop()
+
+
+def keep_subscription(port, version):
+    with session(port, version) as (client, _, _, subscribed):
+        client.subscribe("site/+/command", 1)
+        wait_for(lambda: subscribed)
+
+
+@contextmanager
+def running(tmp_path, broker_port, device_port, version, *options):
+    """Run modpoll with a fixed client ID and QoS 1; yield a function that reads its log."""
+    config = tmp_path / "meter.csv"
+    config.write_text(CONFIG)
+    log = tmp_path / "modpoll.log"
+    with log.open("w") as stream:
+        process = subprocess.Popen(
+            [sys.executable, "-m", "modpoll", "--daemon", "--config", str(config)]
+            + ["--tcp", "127.0.0.1", "--tcp-port", str(device_port)]
+            + ["--rate", "0.2", "--interval", "0", "--loglevel", "DEBUG"]
+            + ["--mqtt-host", "127.0.0.1", "--mqtt-port", str(broker_port)]
+            + ["--mqtt-user", "tester", "--mqtt-pass", "secret"]
+            + ["--mqtt-version", version, "--mqtt-qos", "1"]
+            + ["--mqtt-clientid", "fixed"]
+            + ["--mqtt-subscribe-topic-pattern", "site/+/command", *options],
+            stdout=subprocess.DEVNULL,
+            stderr=stream,
+        )
+    try:
+        yield log.read_text
+    finally:
+        process.send_signal(signal.SIGTERM)
+        assert process.wait(timeout=20) == 0
+
+
+def polled_again(requests):
+    count = len(requests)
+    wait_for(lambda: len(requests) > count + 2)
+
+
+@pytest.mark.parametrize("version", ["3.1.1", "5.0"])
+def test_without_allow_write_queued_and_new_commands_do_not_reach_the_device(
+    broker, tmp_path, version
+):
+    _, port = broker
+    keep_subscription(port, version)
+    pub = publisher(port, version)
+    try:
+        for value in (4321, 4322):
+            pub.publish(TOPIC, command(10, value), qos=1).wait_for_publish()
+        with recording_device() as (device_port, requests):
+            with running(tmp_path, port, device_port, version) as log:
+                wait_for(lambda: "Received UNSUBACK" in log())
+                polled_again(requests)
+                discarded = log().count("Discarded an MQTT message")
+                assert discarded == 2, "the broker must deliver both queued commands"
+                pub.publish(TOPIC, command(10, 4323), qos=1).wait_for_publish()
+                polled_again(requests)
+                assert log().count("Discarded an MQTT message") == discarded
+                text = log()
+            assert writes(requests) == []
+        first, second = [
+            line for line in text.splitlines() if "Discarded an MQTT message" in line
+        ]
+        assert "| W |" in first and "--allow-write" in first
+        assert "| D |" in second
+    finally:
+        pub.disconnect()
+        pub.loop_stop()
+
+
+@pytest.mark.parametrize("version", ["3.1.1", "5.0"])
+def test_writing_works_again_after_a_run_without_writing(broker, tmp_path, version):
+    _, port = broker
+    pub = publisher(port, version)
+
+    def keep_session():
+        # modpoll itself keeps an MQTT 3.1.1 session, but not an MQTT 5.0 one.
+        if version == "5.0":
+            with session(port, version):
+                pass
+
+    try:
+        with recording_device() as (device_port, requests):
+            with running(tmp_path, port, device_port, version, "--allow-write") as log:
+                wait_for(lambda: "Subscribed successfully" in log())
+                pub.publish(TOPIC, command(10, 1), qos=1).wait_for_publish()
+                wait_for(lambda: writes(requests) == [(6, 10, 1)])
+            if version == "5.0":
+                keep_subscription(port, version)
+            requests.clear()
+            pub.publish(TOPIC, command(10, 2), qos=1).wait_for_publish()
+            with running(tmp_path, port, device_port, version) as log:
+                wait_for(lambda: "Received UNSUBACK" in log())
+                polled_again(requests)
+                assert "session present" in log()
+                assert "Discarded an MQTT message" in log()
+            assert writes(requests) == []
+
+            if version == "3.1.1":
+                pub.publish(TOPIC, command(10, 3), qos=1).wait_for_publish()
+                with session(port, version) as (_, received, present, _):
+                    time.sleep(0.5)
+                    assert present and received == []
+            keep_session()
+            with running(tmp_path, port, device_port, version, "--allow-write") as log:
+                wait_for(lambda: "Subscribed successfully" in log())
+                assert "session present" in log()
+                for address, value in ((13, 9), (11, 9), (12, [9, 9]), (11, [4, 5])):
+                    pub.publish(TOPIC, command(address, value), qos=1)
+                pub.publish(TOPIC, command(10, 6), qos=1).wait_for_publish()
+                wait_for(lambda: (6, 10, 6) in requests)
+                assert log().count("Refused an MQTT write command") == 3
+            assert writes(requests) == [(16, 11, 2), (6, 10, 6)]
+    finally:
+        pub.disconnect()
+        pub.loop_stop()

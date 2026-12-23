@@ -226,6 +226,15 @@ def get_parser():
         help='Topic pattern for MQTT subscribe. Defaults to "modpoll/+/set"',
     )
     parser.add_argument(
+        "--allow-write",
+        action="store_true",
+        help=(
+            "Perform write commands from the MQTT subscribe topic, only on points declared "
+            "writable. Every client that may publish to the topic can then write to the "
+            "device. Off by default; needs --mqtt-host"
+        ),
+    )
+    parser.add_argument(
         "--mqtt-diagnostics-topic-pattern",
         default="modpoll/{{device_name}}/diagnostics",
         help="Topic pattern for MQTT diagnostics. Use {{device_name}} as placeholder for the device names in Modbus config. Defaults to modpoll/{{device_name}}/diagnostics",

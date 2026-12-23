@@ -185,7 +185,8 @@ class Device:
         self.pollCount = 0
         self.pollSuccess = False
 
-    def add_point_mapping(self, point):
+    def add_point_mapping(self, point, poller=None):
+        point.poller = poller
         self.points[point.name] = point
 
 
@@ -467,6 +468,10 @@ class Point:
         value_offset: Optional[Decimal] = None,
     ):
         self.device = device
+        # The block that the point belongs to; without one it cannot be written.
+        self.poller: Optional[Poller] = None
+        self.physical_bits = False
+        self.bit_count: Optional[int] = None
         self.name = point_name
         self.bit: Optional[int] = None
         try:
@@ -714,7 +719,7 @@ class ModbusHandler:
                         self.logger.warning(f"Invalid coil address: {address}")
                         return False
                     if type(value) not in (bool, int) or value not in (0, 1):
-                        self.logger.warning(f"Invalid coil value: {value}")
+                        self.logger.warning("Invalid coil value")
                         return False
                     if not self.connect():
                         return False
@@ -763,7 +768,7 @@ class ModbusHandler:
                         write = self.modbus_client.write_register
                         args = (address, value)
                     else:
-                        self.logger.warning(f"Invalid holding register value: {value}")
+                        self.logger.warning("Invalid holding register value")
                         return False
                     if not self.connect():
                         return False
