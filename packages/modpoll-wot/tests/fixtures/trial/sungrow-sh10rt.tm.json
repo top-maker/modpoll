@@ -1,0 +1,1821 @@
+{
+  "@context": [
+    "https://www.w3.org/2022/wot/td/v1.1",
+    {
+      "modpoll": "https://w3id.org/modpoll/vocab#",
+      "modv": "https://www.w3.org/2019/wot/modbus",
+      "xsd": "http://www.w3.org/2001/XMLSchema#"
+    }
+  ],
+  "@type": "tm:ThingModel",
+  "title": "Sungrow SH10RT (trial)",
+  "description": "Trial Thing Model written from the manufacturer's documents. Test data, not a catalog product.",
+  "modpoll:version": "1.0",
+  "modpoll:info": {
+    "source": {
+      "document": "Communication Protocol of Residential and Small Industrial Hybrid Inverter",
+      "edition": "V1.1.17",
+      "sha256": "55ba9fcc2bde4f434540f185880e12425e21521f737c2f5ad585c831b8ab8c3f",
+      "pages": "Page numbers count the pages of the PDF file.",
+      "addressing": "register is the number in the manual; the Modbus address is register - 1 (page 5).",
+      "readFunction": "04, read input registers (page 6)",
+      "wordOrder": "low word first for 32-bit values, high byte first (page 4)",
+      "notModelled": "BMS words 13070-13079 (page 11): page 12, note 2, reads them at the battery's communication address, not the inverter's. Battery Capacity 13039 (page 10): kWh or Ah by battery type; 5639 is used."
+    },
+    "device_type_code": {
+      "page": 6,
+      "register": 5000,
+      "note": "0xE03 is the SH10RT on page 26. Other SH10RT variants have other codes."
+    },
+    "nominal_output_power": {
+      "page": 6,
+      "register": 5001
+    },
+    "output_type": {
+      "page": 6,
+      "register": 5002,
+      "note": "0 single phase, 1 3P4L, 2 3P3L"
+    },
+    "daily_output_energy": {
+      "page": 6,
+      "register": 5003
+    },
+    "total_output_energy": {
+      "page": 6,
+      "register": 5004
+    },
+    "inside_temperature": {
+      "page": 6,
+      "register": 5008
+    },
+    "mppt_1_voltage": {
+      "page": 6,
+      "register": 5011
+    },
+    "mppt_1_current": {
+      "page": 6,
+      "register": 5012
+    },
+    "mppt_2_voltage": {
+      "page": 6,
+      "register": 5013
+    },
+    "mppt_2_current": {
+      "page": 6,
+      "register": 5014
+    },
+    "total_dc_power": {
+      "page": 7,
+      "register": 5017
+    },
+    "grid_voltage_a": {
+      "page": 7,
+      "register": 5019,
+      "note": "Phase voltage for output type 1 (3P4L), line voltage for 2 (3P3L)."
+    },
+    "grid_voltage_b": {
+      "page": 7,
+      "register": 5020,
+      "note": "Phase voltage for output type 1 (3P4L), line voltage for 2 (3P3L)."
+    },
+    "grid_voltage_c": {
+      "page": 7,
+      "register": 5021,
+      "note": "Phase voltage for output type 1 (3P4L), line voltage for 2 (3P3L)."
+    },
+    "reactive_power": {
+      "page": 7,
+      "register": 5033
+    },
+    "power_factor": {
+      "page": 7,
+      "register": 5035,
+      "note": "Positive is leading, negative is lagging."
+    },
+    "battery_power": {
+      "page": 7,
+      "register": 5214
+    },
+    "grid_frequency": {
+      "page": 7,
+      "register": 5242
+    },
+    "meter_active_power": {
+      "page": 7,
+      "register": 5601,
+      "note": "Positive buys from the grid. Valid only with a directly connected meter."
+    },
+    "meter_active_power_a": {
+      "page": 7,
+      "register": 5603,
+      "note": "Three-phase meter only (page 12, note 1)."
+    },
+    "meter_active_power_b": {
+      "page": 7,
+      "register": 5605,
+      "note": "Three-phase meter only (page 12, note 1)."
+    },
+    "meter_active_power_c": {
+      "page": 7,
+      "register": 5607,
+      "note": "Three-phase meter only (page 12, note 1)."
+    },
+    "battery_current": {
+      "page": 8,
+      "register": 5631
+    },
+    "battery_capacity": {
+      "page": 8,
+      "register": 5639,
+      "note": "High-precision capacity."
+    },
+    "backup_current_a": {
+      "page": 8,
+      "register": 5720
+    },
+    "backup_current_b": {
+      "page": 8,
+      "register": 5721
+    },
+    "backup_current_c": {
+      "page": 8,
+      "register": 5722
+    },
+    "backup_power_a": {
+      "page": 8,
+      "register": 5723
+    },
+    "backup_power_b": {
+      "page": 8,
+      "register": 5724
+    },
+    "backup_power_c": {
+      "page": 8,
+      "register": 5725
+    },
+    "total_backup_power": {
+      "page": 8,
+      "register": 5726
+    },
+    "backup_voltage_a": {
+      "page": 8,
+      "register": 5731
+    },
+    "backup_voltage_b": {
+      "page": 8,
+      "register": 5732
+    },
+    "backup_voltage_c": {
+      "page": 8,
+      "register": 5733
+    },
+    "backup_frequency": {
+      "page": 8,
+      "register": 5734
+    },
+    "running_state": {
+      "page": 9,
+      "register": 13000,
+      "note": "Values in Appendix 2, pages 27 and 28."
+    },
+    "power_flow_status": {
+      "page": 9,
+      "register": 13001,
+      "note": "Bits in Appendix 3, page 29."
+    },
+    "daily_pv_generation": {
+      "page": 9,
+      "register": 13002
+    },
+    "total_pv_generation": {
+      "page": 9,
+      "register": 13003
+    },
+    "daily_export_energy_from_pv": {
+      "page": 9,
+      "register": 13005
+    },
+    "total_export_energy_from_pv": {
+      "page": 9,
+      "register": 13006
+    },
+    "load_power": {
+      "page": 9,
+      "register": 13008
+    },
+    "export_power": {
+      "page": 9,
+      "register": 13010,
+      "note": "Power delivered to the grid."
+    },
+    "daily_battery_charge_from_pv": {
+      "page": 9,
+      "register": 13012
+    },
+    "total_battery_charge_from_pv": {
+      "page": 9,
+      "register": 13013
+    },
+    "daily_direct_consumption": {
+      "page": 9,
+      "register": 13017
+    },
+    "total_direct_consumption": {
+      "page": 10,
+      "register": 13018
+    },
+    "battery_voltage": {
+      "page": 10,
+      "register": 13020
+    },
+    "battery_soc": {
+      "page": 10,
+      "register": 13023
+    },
+    "battery_soh": {
+      "page": 10,
+      "register": 13024
+    },
+    "battery_temperature": {
+      "page": 10,
+      "register": 13025
+    },
+    "daily_battery_discharge_energy": {
+      "page": 10,
+      "register": 13026
+    },
+    "total_battery_discharge_energy": {
+      "page": 10,
+      "register": 13027
+    },
+    "daily_self_consumption": {
+      "page": 10,
+      "register": 13029
+    },
+    "phase_current_a": {
+      "page": 10,
+      "register": 13031
+    },
+    "phase_current_b": {
+      "page": 10,
+      "register": 13032
+    },
+    "phase_current_c": {
+      "page": 10,
+      "register": 13033
+    },
+    "total_active_power": {
+      "page": 10,
+      "register": 13034
+    },
+    "daily_import_energy": {
+      "page": 10,
+      "register": 13036
+    },
+    "total_import_energy": {
+      "page": 10,
+      "register": 13037
+    },
+    "daily_charge_energy": {
+      "page": 10,
+      "register": 13040
+    },
+    "total_charge_energy": {
+      "page": 10,
+      "register": 13041
+    },
+    "daily_export_energy": {
+      "page": 11,
+      "register": 13045
+    },
+    "total_export_energy": {
+      "page": 11,
+      "register": 13046
+    },
+    "inverter_alarm": {
+      "page": 11,
+      "register": 13050,
+      "note": "Bits in Appendix 4, from page 29."
+    },
+    "grid_side_fault": {
+      "page": 11,
+      "register": 13052,
+      "note": "Bits in Appendix 4, from page 29."
+    },
+    "system_fault_1": {
+      "page": 11,
+      "register": 13054,
+      "note": "Bits in Appendix 4, from page 29."
+    },
+    "system_fault_2": {
+      "page": 11,
+      "register": 13056,
+      "note": "Bits in Appendix 4, from page 29."
+    },
+    "dc_side_fault": {
+      "page": 11,
+      "register": 13058,
+      "note": "Bits in Appendix 4, from page 29."
+    },
+    "permanent_fault": {
+      "page": 11,
+      "register": 13060,
+      "note": "Bits in Appendix 4, from page 29."
+    },
+    "bdc_side_fault": {
+      "page": 11,
+      "register": 13062,
+      "note": "Bits in Appendix 4, from page 29."
+    },
+    "bdc_side_permanent_fault": {
+      "page": 11,
+      "register": 13064,
+      "note": "Bits in Appendix 4, from page 29."
+    },
+    "battery_fault": {
+      "page": 11,
+      "register": 13066,
+      "note": "Bits in Appendix 4, from page 29."
+    },
+    "battery_alarm": {
+      "page": 11,
+      "register": 13068,
+      "note": "Bits in Appendix 4, from page 29."
+    }
+  },
+  "properties": {
+    "device_type_code": {
+      "type": "integer",
+      "readOnly": true,
+      "const": 3587,
+      "forms": [
+        {
+          "op": [
+            "readproperty"
+          ],
+          "contentType": "application/octet-stream",
+          "modv:entity": "InputRegister",
+          "modv:address": 4999,
+          "modv:quantity": 1,
+          "modv:type": "xsd:unsignedShort"
+        }
+      ]
+    },
+    "nominal_output_power": {
+      "type": "number",
+      "readOnly": true,
+      "unit": "kW",
+      "forms": [
+        {
+          "op": [
+            "readproperty"
+          ],
+          "contentType": "application/octet-stream",
+          "modv:entity": "InputRegister",
+          "modv:address": 5000,
+          "modv:quantity": 1,
+          "modv:type": "xsd:unsignedShort",
+          "modpoll:multiplier": "0.1"
+        }
+      ]
+    },
+    "output_type": {
+      "type": "integer",
+      "readOnly": true,
+      "forms": [
+        {
+          "op": [
+            "readproperty"
+          ],
+          "contentType": "application/octet-stream",
+          "modv:entity": "InputRegister",
+          "modv:address": 5001,
+          "modv:quantity": 1,
+          "modv:type": "xsd:unsignedShort"
+        }
+      ]
+    },
+    "daily_output_energy": {
+      "type": "number",
+      "readOnly": true,
+      "unit": "kWh",
+      "forms": [
+        {
+          "op": [
+            "readproperty"
+          ],
+          "contentType": "application/octet-stream",
+          "modv:entity": "InputRegister",
+          "modv:address": 5002,
+          "modv:quantity": 1,
+          "modv:type": "xsd:unsignedShort",
+          "modpoll:multiplier": "0.1"
+        }
+      ]
+    },
+    "total_output_energy": {
+      "type": "number",
+      "readOnly": true,
+      "unit": "kWh",
+      "forms": [
+        {
+          "op": [
+            "readproperty"
+          ],
+          "contentType": "application/octet-stream",
+          "modv:entity": "InputRegister",
+          "modv:address": 5003,
+          "modv:quantity": 2,
+          "modv:type": "xsd:unsignedInt",
+          "modv:mostSignificantWord": false,
+          "modpoll:multiplier": "0.1"
+        }
+      ]
+    },
+    "inside_temperature": {
+      "type": "number",
+      "readOnly": true,
+      "unit": "°C",
+      "forms": [
+        {
+          "op": [
+            "readproperty"
+          ],
+          "contentType": "application/octet-stream",
+          "modv:entity": "InputRegister",
+          "modv:address": 5007,
+          "modv:quantity": 1,
+          "modv:type": "xsd:short",
+          "modpoll:multiplier": "0.1"
+        }
+      ]
+    },
+    "mppt_1_voltage": {
+      "type": "number",
+      "readOnly": true,
+      "unit": "V",
+      "forms": [
+        {
+          "op": [
+            "readproperty"
+          ],
+          "contentType": "application/octet-stream",
+          "modv:entity": "InputRegister",
+          "modv:address": 5010,
+          "modv:quantity": 1,
+          "modv:type": "xsd:unsignedShort",
+          "modpoll:multiplier": "0.1"
+        }
+      ]
+    },
+    "mppt_1_current": {
+      "type": "number",
+      "readOnly": true,
+      "unit": "A",
+      "forms": [
+        {
+          "op": [
+            "readproperty"
+          ],
+          "contentType": "application/octet-stream",
+          "modv:entity": "InputRegister",
+          "modv:address": 5011,
+          "modv:quantity": 1,
+          "modv:type": "xsd:unsignedShort",
+          "modpoll:multiplier": "0.1"
+        }
+      ]
+    },
+    "mppt_2_voltage": {
+      "type": "number",
+      "readOnly": true,
+      "unit": "V",
+      "forms": [
+        {
+          "op": [
+            "readproperty"
+          ],
+          "contentType": "application/octet-stream",
+          "modv:entity": "InputRegister",
+          "modv:address": 5012,
+          "modv:quantity": 1,
+          "modv:type": "xsd:unsignedShort",
+          "modpoll:multiplier": "0.1"
+        }
+      ]
+    },
+    "mppt_2_current": {
+      "type": "number",
+      "readOnly": true,
+      "unit": "A",
+      "forms": [
+        {
+          "op": [
+            "readproperty"
+          ],
+          "contentType": "application/octet-stream",
+          "modv:entity": "InputRegister",
+          "modv:address": 5013,
+          "modv:quantity": 1,
+          "modv:type": "xsd:unsignedShort",
+          "modpoll:multiplier": "0.1"
+        }
+      ]
+    },
+    "total_dc_power": {
+      "type": "integer",
+      "readOnly": true,
+      "unit": "W",
+      "forms": [
+        {
+          "op": [
+            "readproperty"
+          ],
+          "contentType": "application/octet-stream",
+          "modv:entity": "InputRegister",
+          "modv:address": 5016,
+          "modv:quantity": 2,
+          "modv:type": "xsd:unsignedInt",
+          "modv:mostSignificantWord": false
+        }
+      ]
+    },
+    "grid_voltage_a": {
+      "type": "number",
+      "readOnly": true,
+      "unit": "V",
+      "forms": [
+        {
+          "op": [
+            "readproperty"
+          ],
+          "contentType": "application/octet-stream",
+          "modv:entity": "InputRegister",
+          "modv:address": 5018,
+          "modv:quantity": 1,
+          "modv:type": "xsd:unsignedShort",
+          "modpoll:multiplier": "0.1"
+        }
+      ]
+    },
+    "grid_voltage_b": {
+      "type": "number",
+      "readOnly": true,
+      "unit": "V",
+      "forms": [
+        {
+          "op": [
+            "readproperty"
+          ],
+          "contentType": "application/octet-stream",
+          "modv:entity": "InputRegister",
+          "modv:address": 5019,
+          "modv:quantity": 1,
+          "modv:type": "xsd:unsignedShort",
+          "modpoll:multiplier": "0.1"
+        }
+      ]
+    },
+    "grid_voltage_c": {
+      "type": "number",
+      "readOnly": true,
+      "unit": "V",
+      "forms": [
+        {
+          "op": [
+            "readproperty"
+          ],
+          "contentType": "application/octet-stream",
+          "modv:entity": "InputRegister",
+          "modv:address": 5020,
+          "modv:quantity": 1,
+          "modv:type": "xsd:unsignedShort",
+          "modpoll:multiplier": "0.1"
+        }
+      ]
+    },
+    "reactive_power": {
+      "type": "integer",
+      "readOnly": true,
+      "unit": "var",
+      "forms": [
+        {
+          "op": [
+            "readproperty"
+          ],
+          "contentType": "application/octet-stream",
+          "modv:entity": "InputRegister",
+          "modv:address": 5032,
+          "modv:quantity": 2,
+          "modv:type": "xsd:int",
+          "modv:mostSignificantWord": false
+        }
+      ]
+    },
+    "power_factor": {
+      "type": "number",
+      "readOnly": true,
+      "forms": [
+        {
+          "op": [
+            "readproperty"
+          ],
+          "contentType": "application/octet-stream",
+          "modv:entity": "InputRegister",
+          "modv:address": 5034,
+          "modv:quantity": 1,
+          "modv:type": "xsd:short",
+          "modpoll:multiplier": "0.001"
+        }
+      ]
+    },
+    "battery_power": {
+      "type": "integer",
+      "readOnly": true,
+      "unit": "W",
+      "forms": [
+        {
+          "op": [
+            "readproperty"
+          ],
+          "contentType": "application/octet-stream",
+          "modv:entity": "InputRegister",
+          "modv:address": 5213,
+          "modv:quantity": 2,
+          "modv:type": "xsd:int",
+          "modv:mostSignificantWord": false
+        }
+      ]
+    },
+    "grid_frequency": {
+      "type": "number",
+      "readOnly": true,
+      "unit": "Hz",
+      "forms": [
+        {
+          "op": [
+            "readproperty"
+          ],
+          "contentType": "application/octet-stream",
+          "modv:entity": "InputRegister",
+          "modv:address": 5241,
+          "modv:quantity": 1,
+          "modv:type": "xsd:unsignedShort",
+          "modpoll:multiplier": "0.01"
+        }
+      ]
+    },
+    "meter_active_power": {
+      "type": "integer",
+      "readOnly": true,
+      "unit": "W",
+      "forms": [
+        {
+          "op": [
+            "readproperty"
+          ],
+          "contentType": "application/octet-stream",
+          "modv:entity": "InputRegister",
+          "modv:address": 5600,
+          "modv:quantity": 2,
+          "modv:type": "xsd:int",
+          "modv:mostSignificantWord": false
+        }
+      ]
+    },
+    "meter_active_power_a": {
+      "type": "integer",
+      "readOnly": true,
+      "unit": "W",
+      "forms": [
+        {
+          "op": [
+            "readproperty"
+          ],
+          "contentType": "application/octet-stream",
+          "modv:entity": "InputRegister",
+          "modv:address": 5602,
+          "modv:quantity": 2,
+          "modv:type": "xsd:int",
+          "modv:mostSignificantWord": false
+        }
+      ]
+    },
+    "meter_active_power_b": {
+      "type": "integer",
+      "readOnly": true,
+      "unit": "W",
+      "forms": [
+        {
+          "op": [
+            "readproperty"
+          ],
+          "contentType": "application/octet-stream",
+          "modv:entity": "InputRegister",
+          "modv:address": 5604,
+          "modv:quantity": 2,
+          "modv:type": "xsd:int",
+          "modv:mostSignificantWord": false
+        }
+      ]
+    },
+    "meter_active_power_c": {
+      "type": "integer",
+      "readOnly": true,
+      "unit": "W",
+      "forms": [
+        {
+          "op": [
+            "readproperty"
+          ],
+          "contentType": "application/octet-stream",
+          "modv:entity": "InputRegister",
+          "modv:address": 5606,
+          "modv:quantity": 2,
+          "modv:type": "xsd:int",
+          "modv:mostSignificantWord": false
+        }
+      ]
+    },
+    "battery_current": {
+      "type": "number",
+      "readOnly": true,
+      "unit": "A",
+      "forms": [
+        {
+          "op": [
+            "readproperty"
+          ],
+          "contentType": "application/octet-stream",
+          "modv:entity": "InputRegister",
+          "modv:address": 5630,
+          "modv:quantity": 1,
+          "modv:type": "xsd:short",
+          "modpoll:multiplier": "0.1"
+        }
+      ]
+    },
+    "battery_capacity": {
+      "type": "number",
+      "readOnly": true,
+      "unit": "kWh",
+      "forms": [
+        {
+          "op": [
+            "readproperty"
+          ],
+          "contentType": "application/octet-stream",
+          "modv:entity": "InputRegister",
+          "modv:address": 5638,
+          "modv:quantity": 1,
+          "modv:type": "xsd:unsignedShort",
+          "modpoll:multiplier": "0.01"
+        }
+      ]
+    },
+    "backup_current_a": {
+      "type": "number",
+      "readOnly": true,
+      "unit": "A",
+      "forms": [
+        {
+          "op": [
+            "readproperty"
+          ],
+          "contentType": "application/octet-stream",
+          "modv:entity": "InputRegister",
+          "modv:address": 5719,
+          "modv:quantity": 1,
+          "modv:type": "xsd:short",
+          "modpoll:multiplier": "0.1"
+        }
+      ]
+    },
+    "backup_current_b": {
+      "type": "number",
+      "readOnly": true,
+      "unit": "A",
+      "forms": [
+        {
+          "op": [
+            "readproperty"
+          ],
+          "contentType": "application/octet-stream",
+          "modv:entity": "InputRegister",
+          "modv:address": 5720,
+          "modv:quantity": 1,
+          "modv:type": "xsd:short",
+          "modpoll:multiplier": "0.1"
+        }
+      ]
+    },
+    "backup_current_c": {
+      "type": "number",
+      "readOnly": true,
+      "unit": "A",
+      "forms": [
+        {
+          "op": [
+            "readproperty"
+          ],
+          "contentType": "application/octet-stream",
+          "modv:entity": "InputRegister",
+          "modv:address": 5721,
+          "modv:quantity": 1,
+          "modv:type": "xsd:short",
+          "modpoll:multiplier": "0.1"
+        }
+      ]
+    },
+    "backup_power_a": {
+      "type": "integer",
+      "readOnly": true,
+      "unit": "W",
+      "forms": [
+        {
+          "op": [
+            "readproperty"
+          ],
+          "contentType": "application/octet-stream",
+          "modv:entity": "InputRegister",
+          "modv:address": 5722,
+          "modv:quantity": 1,
+          "modv:type": "xsd:short"
+        }
+      ]
+    },
+    "backup_power_b": {
+      "type": "integer",
+      "readOnly": true,
+      "unit": "W",
+      "forms": [
+        {
+          "op": [
+            "readproperty"
+          ],
+          "contentType": "application/octet-stream",
+          "modv:entity": "InputRegister",
+          "modv:address": 5723,
+          "modv:quantity": 1,
+          "modv:type": "xsd:short"
+        }
+      ]
+    },
+    "backup_power_c": {
+      "type": "integer",
+      "readOnly": true,
+      "unit": "W",
+      "forms": [
+        {
+          "op": [
+            "readproperty"
+          ],
+          "contentType": "application/octet-stream",
+          "modv:entity": "InputRegister",
+          "modv:address": 5724,
+          "modv:quantity": 1,
+          "modv:type": "xsd:short"
+        }
+      ]
+    },
+    "total_backup_power": {
+      "type": "integer",
+      "readOnly": true,
+      "unit": "W",
+      "forms": [
+        {
+          "op": [
+            "readproperty"
+          ],
+          "contentType": "application/octet-stream",
+          "modv:entity": "InputRegister",
+          "modv:address": 5725,
+          "modv:quantity": 2,
+          "modv:type": "xsd:int",
+          "modv:mostSignificantWord": false
+        }
+      ]
+    },
+    "backup_voltage_a": {
+      "type": "number",
+      "readOnly": true,
+      "unit": "V",
+      "forms": [
+        {
+          "op": [
+            "readproperty"
+          ],
+          "contentType": "application/octet-stream",
+          "modv:entity": "InputRegister",
+          "modv:address": 5730,
+          "modv:quantity": 1,
+          "modv:type": "xsd:unsignedShort",
+          "modpoll:multiplier": "0.1"
+        }
+      ]
+    },
+    "backup_voltage_b": {
+      "type": "number",
+      "readOnly": true,
+      "unit": "V",
+      "forms": [
+        {
+          "op": [
+            "readproperty"
+          ],
+          "contentType": "application/octet-stream",
+          "modv:entity": "InputRegister",
+          "modv:address": 5731,
+          "modv:quantity": 1,
+          "modv:type": "xsd:unsignedShort",
+          "modpoll:multiplier": "0.1"
+        }
+      ]
+    },
+    "backup_voltage_c": {
+      "type": "number",
+      "readOnly": true,
+      "unit": "V",
+      "forms": [
+        {
+          "op": [
+            "readproperty"
+          ],
+          "contentType": "application/octet-stream",
+          "modv:entity": "InputRegister",
+          "modv:address": 5732,
+          "modv:quantity": 1,
+          "modv:type": "xsd:unsignedShort",
+          "modpoll:multiplier": "0.1"
+        }
+      ]
+    },
+    "backup_frequency": {
+      "type": "number",
+      "readOnly": true,
+      "unit": "Hz",
+      "forms": [
+        {
+          "op": [
+            "readproperty"
+          ],
+          "contentType": "application/octet-stream",
+          "modv:entity": "InputRegister",
+          "modv:address": 5733,
+          "modv:quantity": 1,
+          "modv:type": "xsd:unsignedShort",
+          "modpoll:multiplier": "0.01"
+        }
+      ]
+    },
+    "running_state": {
+      "type": "integer",
+      "readOnly": true,
+      "forms": [
+        {
+          "op": [
+            "readproperty"
+          ],
+          "contentType": "application/octet-stream",
+          "modv:entity": "InputRegister",
+          "modv:address": 12999,
+          "modv:quantity": 1,
+          "modv:type": "xsd:unsignedShort"
+        }
+      ]
+    },
+    "power_flow_status": {
+      "type": "integer",
+      "readOnly": true,
+      "forms": [
+        {
+          "op": [
+            "readproperty"
+          ],
+          "contentType": "application/octet-stream",
+          "modv:entity": "InputRegister",
+          "modv:address": 13000,
+          "modv:quantity": 1,
+          "modv:type": "xsd:unsignedShort"
+        }
+      ]
+    },
+    "daily_pv_generation": {
+      "type": "number",
+      "readOnly": true,
+      "unit": "kWh",
+      "forms": [
+        {
+          "op": [
+            "readproperty"
+          ],
+          "contentType": "application/octet-stream",
+          "modv:entity": "InputRegister",
+          "modv:address": 13001,
+          "modv:quantity": 1,
+          "modv:type": "xsd:unsignedShort",
+          "modpoll:multiplier": "0.1"
+        }
+      ]
+    },
+    "total_pv_generation": {
+      "type": "number",
+      "readOnly": true,
+      "unit": "kWh",
+      "forms": [
+        {
+          "op": [
+            "readproperty"
+          ],
+          "contentType": "application/octet-stream",
+          "modv:entity": "InputRegister",
+          "modv:address": 13002,
+          "modv:quantity": 2,
+          "modv:type": "xsd:unsignedInt",
+          "modv:mostSignificantWord": false,
+          "modpoll:multiplier": "0.1"
+        }
+      ]
+    },
+    "daily_export_energy_from_pv": {
+      "type": "number",
+      "readOnly": true,
+      "unit": "kWh",
+      "forms": [
+        {
+          "op": [
+            "readproperty"
+          ],
+          "contentType": "application/octet-stream",
+          "modv:entity": "InputRegister",
+          "modv:address": 13004,
+          "modv:quantity": 1,
+          "modv:type": "xsd:unsignedShort",
+          "modpoll:multiplier": "0.1"
+        }
+      ]
+    },
+    "total_export_energy_from_pv": {
+      "type": "number",
+      "readOnly": true,
+      "unit": "kWh",
+      "forms": [
+        {
+          "op": [
+            "readproperty"
+          ],
+          "contentType": "application/octet-stream",
+          "modv:entity": "InputRegister",
+          "modv:address": 13005,
+          "modv:quantity": 2,
+          "modv:type": "xsd:unsignedInt",
+          "modv:mostSignificantWord": false,
+          "modpoll:multiplier": "0.1"
+        }
+      ]
+    },
+    "load_power": {
+      "type": "integer",
+      "readOnly": true,
+      "unit": "W",
+      "forms": [
+        {
+          "op": [
+            "readproperty"
+          ],
+          "contentType": "application/octet-stream",
+          "modv:entity": "InputRegister",
+          "modv:address": 13007,
+          "modv:quantity": 2,
+          "modv:type": "xsd:int",
+          "modv:mostSignificantWord": false
+        }
+      ]
+    },
+    "export_power": {
+      "type": "integer",
+      "readOnly": true,
+      "unit": "W",
+      "forms": [
+        {
+          "op": [
+            "readproperty"
+          ],
+          "contentType": "application/octet-stream",
+          "modv:entity": "InputRegister",
+          "modv:address": 13009,
+          "modv:quantity": 2,
+          "modv:type": "xsd:int",
+          "modv:mostSignificantWord": false
+        }
+      ]
+    },
+    "daily_battery_charge_from_pv": {
+      "type": "number",
+      "readOnly": true,
+      "unit": "kWh",
+      "forms": [
+        {
+          "op": [
+            "readproperty"
+          ],
+          "contentType": "application/octet-stream",
+          "modv:entity": "InputRegister",
+          "modv:address": 13011,
+          "modv:quantity": 1,
+          "modv:type": "xsd:unsignedShort",
+          "modpoll:multiplier": "0.1"
+        }
+      ]
+    },
+    "total_battery_charge_from_pv": {
+      "type": "number",
+      "readOnly": true,
+      "unit": "kWh",
+      "forms": [
+        {
+          "op": [
+            "readproperty"
+          ],
+          "contentType": "application/octet-stream",
+          "modv:entity": "InputRegister",
+          "modv:address": 13012,
+          "modv:quantity": 2,
+          "modv:type": "xsd:unsignedInt",
+          "modv:mostSignificantWord": false,
+          "modpoll:multiplier": "0.1"
+        }
+      ]
+    },
+    "daily_direct_consumption": {
+      "type": "number",
+      "readOnly": true,
+      "unit": "kWh",
+      "forms": [
+        {
+          "op": [
+            "readproperty"
+          ],
+          "contentType": "application/octet-stream",
+          "modv:entity": "InputRegister",
+          "modv:address": 13016,
+          "modv:quantity": 1,
+          "modv:type": "xsd:unsignedShort",
+          "modpoll:multiplier": "0.1"
+        }
+      ]
+    },
+    "total_direct_consumption": {
+      "type": "number",
+      "readOnly": true,
+      "unit": "kWh",
+      "forms": [
+        {
+          "op": [
+            "readproperty"
+          ],
+          "contentType": "application/octet-stream",
+          "modv:entity": "InputRegister",
+          "modv:address": 13017,
+          "modv:quantity": 2,
+          "modv:type": "xsd:unsignedInt",
+          "modv:mostSignificantWord": false,
+          "modpoll:multiplier": "0.1"
+        }
+      ]
+    },
+    "battery_voltage": {
+      "type": "number",
+      "readOnly": true,
+      "unit": "V",
+      "forms": [
+        {
+          "op": [
+            "readproperty"
+          ],
+          "contentType": "application/octet-stream",
+          "modv:entity": "InputRegister",
+          "modv:address": 13019,
+          "modv:quantity": 1,
+          "modv:type": "xsd:unsignedShort",
+          "modpoll:multiplier": "0.1"
+        }
+      ]
+    },
+    "battery_soc": {
+      "type": "number",
+      "readOnly": true,
+      "unit": "%",
+      "forms": [
+        {
+          "op": [
+            "readproperty"
+          ],
+          "contentType": "application/octet-stream",
+          "modv:entity": "InputRegister",
+          "modv:address": 13022,
+          "modv:quantity": 1,
+          "modv:type": "xsd:unsignedShort",
+          "modpoll:multiplier": "0.1"
+        }
+      ]
+    },
+    "battery_soh": {
+      "type": "number",
+      "readOnly": true,
+      "unit": "%",
+      "forms": [
+        {
+          "op": [
+            "readproperty"
+          ],
+          "contentType": "application/octet-stream",
+          "modv:entity": "InputRegister",
+          "modv:address": 13023,
+          "modv:quantity": 1,
+          "modv:type": "xsd:unsignedShort",
+          "modpoll:multiplier": "0.1"
+        }
+      ]
+    },
+    "battery_temperature": {
+      "type": "number",
+      "readOnly": true,
+      "unit": "°C",
+      "forms": [
+        {
+          "op": [
+            "readproperty"
+          ],
+          "contentType": "application/octet-stream",
+          "modv:entity": "InputRegister",
+          "modv:address": 13024,
+          "modv:quantity": 1,
+          "modv:type": "xsd:short",
+          "modpoll:multiplier": "0.1"
+        }
+      ]
+    },
+    "daily_battery_discharge_energy": {
+      "type": "number",
+      "readOnly": true,
+      "unit": "kWh",
+      "forms": [
+        {
+          "op": [
+            "readproperty"
+          ],
+          "contentType": "application/octet-stream",
+          "modv:entity": "InputRegister",
+          "modv:address": 13025,
+          "modv:quantity": 1,
+          "modv:type": "xsd:unsignedShort",
+          "modpoll:multiplier": "0.1"
+        }
+      ]
+    },
+    "total_battery_discharge_energy": {
+      "type": "number",
+      "readOnly": true,
+      "unit": "kWh",
+      "forms": [
+        {
+          "op": [
+            "readproperty"
+          ],
+          "contentType": "application/octet-stream",
+          "modv:entity": "InputRegister",
+          "modv:address": 13026,
+          "modv:quantity": 2,
+          "modv:type": "xsd:unsignedInt",
+          "modv:mostSignificantWord": false,
+          "modpoll:multiplier": "0.1"
+        }
+      ]
+    },
+    "daily_self_consumption": {
+      "type": "number",
+      "readOnly": true,
+      "unit": "%",
+      "forms": [
+        {
+          "op": [
+            "readproperty"
+          ],
+          "contentType": "application/octet-stream",
+          "modv:entity": "InputRegister",
+          "modv:address": 13028,
+          "modv:quantity": 1,
+          "modv:type": "xsd:unsignedShort",
+          "modpoll:multiplier": "0.1"
+        }
+      ]
+    },
+    "phase_current_a": {
+      "type": "number",
+      "readOnly": true,
+      "unit": "A",
+      "forms": [
+        {
+          "op": [
+            "readproperty"
+          ],
+          "contentType": "application/octet-stream",
+          "modv:entity": "InputRegister",
+          "modv:address": 13030,
+          "modv:quantity": 1,
+          "modv:type": "xsd:short",
+          "modpoll:multiplier": "0.1"
+        }
+      ]
+    },
+    "phase_current_b": {
+      "type": "number",
+      "readOnly": true,
+      "unit": "A",
+      "forms": [
+        {
+          "op": [
+            "readproperty"
+          ],
+          "contentType": "application/octet-stream",
+          "modv:entity": "InputRegister",
+          "modv:address": 13031,
+          "modv:quantity": 1,
+          "modv:type": "xsd:short",
+          "modpoll:multiplier": "0.1"
+        }
+      ]
+    },
+    "phase_current_c": {
+      "type": "number",
+      "readOnly": true,
+      "unit": "A",
+      "forms": [
+        {
+          "op": [
+            "readproperty"
+          ],
+          "contentType": "application/octet-stream",
+          "modv:entity": "InputRegister",
+          "modv:address": 13032,
+          "modv:quantity": 1,
+          "modv:type": "xsd:short",
+          "modpoll:multiplier": "0.1"
+        }
+      ]
+    },
+    "total_active_power": {
+      "type": "integer",
+      "readOnly": true,
+      "unit": "W",
+      "forms": [
+        {
+          "op": [
+            "readproperty"
+          ],
+          "contentType": "application/octet-stream",
+          "modv:entity": "InputRegister",
+          "modv:address": 13033,
+          "modv:quantity": 2,
+          "modv:type": "xsd:int",
+          "modv:mostSignificantWord": false
+        }
+      ]
+    },
+    "daily_import_energy": {
+      "type": "number",
+      "readOnly": true,
+      "unit": "kWh",
+      "forms": [
+        {
+          "op": [
+            "readproperty"
+          ],
+          "contentType": "application/octet-stream",
+          "modv:entity": "InputRegister",
+          "modv:address": 13035,
+          "modv:quantity": 1,
+          "modv:type": "xsd:unsignedShort",
+          "modpoll:multiplier": "0.1"
+        }
+      ]
+    },
+    "total_import_energy": {
+      "type": "number",
+      "readOnly": true,
+      "unit": "kWh",
+      "forms": [
+        {
+          "op": [
+            "readproperty"
+          ],
+          "contentType": "application/octet-stream",
+          "modv:entity": "InputRegister",
+          "modv:address": 13036,
+          "modv:quantity": 2,
+          "modv:type": "xsd:unsignedInt",
+          "modv:mostSignificantWord": false,
+          "modpoll:multiplier": "0.1"
+        }
+      ]
+    },
+    "daily_charge_energy": {
+      "type": "number",
+      "readOnly": true,
+      "unit": "kWh",
+      "forms": [
+        {
+          "op": [
+            "readproperty"
+          ],
+          "contentType": "application/octet-stream",
+          "modv:entity": "InputRegister",
+          "modv:address": 13039,
+          "modv:quantity": 1,
+          "modv:type": "xsd:unsignedShort",
+          "modpoll:multiplier": "0.1"
+        }
+      ]
+    },
+    "total_charge_energy": {
+      "type": "number",
+      "readOnly": true,
+      "unit": "kWh",
+      "forms": [
+        {
+          "op": [
+            "readproperty"
+          ],
+          "contentType": "application/octet-stream",
+          "modv:entity": "InputRegister",
+          "modv:address": 13040,
+          "modv:quantity": 2,
+          "modv:type": "xsd:unsignedInt",
+          "modv:mostSignificantWord": false,
+          "modpoll:multiplier": "0.1"
+        }
+      ]
+    },
+    "daily_export_energy": {
+      "type": "number",
+      "readOnly": true,
+      "unit": "kWh",
+      "forms": [
+        {
+          "op": [
+            "readproperty"
+          ],
+          "contentType": "application/octet-stream",
+          "modv:entity": "InputRegister",
+          "modv:address": 13044,
+          "modv:quantity": 1,
+          "modv:type": "xsd:unsignedShort",
+          "modpoll:multiplier": "0.1"
+        }
+      ]
+    },
+    "total_export_energy": {
+      "type": "number",
+      "readOnly": true,
+      "unit": "kWh",
+      "forms": [
+        {
+          "op": [
+            "readproperty"
+          ],
+          "contentType": "application/octet-stream",
+          "modv:entity": "InputRegister",
+          "modv:address": 13045,
+          "modv:quantity": 2,
+          "modv:type": "xsd:unsignedInt",
+          "modv:mostSignificantWord": false,
+          "modpoll:multiplier": "0.1"
+        }
+      ]
+    },
+    "inverter_alarm": {
+      "type": "integer",
+      "readOnly": true,
+      "forms": [
+        {
+          "op": [
+            "readproperty"
+          ],
+          "contentType": "application/octet-stream",
+          "modv:entity": "InputRegister",
+          "modv:address": 13049,
+          "modv:quantity": 2,
+          "modv:type": "xsd:unsignedInt",
+          "modv:mostSignificantWord": false
+        }
+      ]
+    },
+    "grid_side_fault": {
+      "type": "integer",
+      "readOnly": true,
+      "forms": [
+        {
+          "op": [
+            "readproperty"
+          ],
+          "contentType": "application/octet-stream",
+          "modv:entity": "InputRegister",
+          "modv:address": 13051,
+          "modv:quantity": 2,
+          "modv:type": "xsd:unsignedInt",
+          "modv:mostSignificantWord": false
+        }
+      ]
+    },
+    "system_fault_1": {
+      "type": "integer",
+      "readOnly": true,
+      "forms": [
+        {
+          "op": [
+            "readproperty"
+          ],
+          "contentType": "application/octet-stream",
+          "modv:entity": "InputRegister",
+          "modv:address": 13053,
+          "modv:quantity": 2,
+          "modv:type": "xsd:unsignedInt",
+          "modv:mostSignificantWord": false
+        }
+      ]
+    },
+    "system_fault_2": {
+      "type": "integer",
+      "readOnly": true,
+      "forms": [
+        {
+          "op": [
+            "readproperty"
+          ],
+          "contentType": "application/octet-stream",
+          "modv:entity": "InputRegister",
+          "modv:address": 13055,
+          "modv:quantity": 2,
+          "modv:type": "xsd:unsignedInt",
+          "modv:mostSignificantWord": false
+        }
+      ]
+    },
+    "dc_side_fault": {
+      "type": "integer",
+      "readOnly": true,
+      "forms": [
+        {
+          "op": [
+            "readproperty"
+          ],
+          "contentType": "application/octet-stream",
+          "modv:entity": "InputRegister",
+          "modv:address": 13057,
+          "modv:quantity": 2,
+          "modv:type": "xsd:unsignedInt",
+          "modv:mostSignificantWord": false
+        }
+      ]
+    },
+    "permanent_fault": {
+      "type": "integer",
+      "readOnly": true,
+      "forms": [
+        {
+          "op": [
+            "readproperty"
+          ],
+          "contentType": "application/octet-stream",
+          "modv:entity": "InputRegister",
+          "modv:address": 13059,
+          "modv:quantity": 2,
+          "modv:type": "xsd:unsignedInt",
+          "modv:mostSignificantWord": false
+        }
+      ]
+    },
+    "bdc_side_fault": {
+      "type": "integer",
+      "readOnly": true,
+      "forms": [
+        {
+          "op": [
+            "readproperty"
+          ],
+          "contentType": "application/octet-stream",
+          "modv:entity": "InputRegister",
+          "modv:address": 13061,
+          "modv:quantity": 2,
+          "modv:type": "xsd:unsignedInt",
+          "modv:mostSignificantWord": false
+        }
+      ]
+    },
+    "bdc_side_permanent_fault": {
+      "type": "integer",
+      "readOnly": true,
+      "forms": [
+        {
+          "op": [
+            "readproperty"
+          ],
+          "contentType": "application/octet-stream",
+          "modv:entity": "InputRegister",
+          "modv:address": 13063,
+          "modv:quantity": 2,
+          "modv:type": "xsd:unsignedInt",
+          "modv:mostSignificantWord": false
+        }
+      ]
+    },
+    "battery_fault": {
+      "type": "integer",
+      "readOnly": true,
+      "forms": [
+        {
+          "op": [
+            "readproperty"
+          ],
+          "contentType": "application/octet-stream",
+          "modv:entity": "InputRegister",
+          "modv:address": 13065,
+          "modv:quantity": 2,
+          "modv:type": "xsd:unsignedInt",
+          "modv:mostSignificantWord": false
+        }
+      ]
+    },
+    "battery_alarm": {
+      "type": "integer",
+      "readOnly": true,
+      "forms": [
+        {
+          "op": [
+            "readproperty"
+          ],
+          "contentType": "application/octet-stream",
+          "modv:entity": "InputRegister",
+          "modv:address": 13067,
+          "modv:quantity": 2,
+          "modv:type": "xsd:unsignedInt",
+          "modv:mostSignificantWord": false
+        }
+      ]
+    }
+  },
+  "modpoll:acquisition": [
+    {
+      "modv:entity": "InputRegister",
+      "modv:address": 4999,
+      "modv:quantity": 22,
+      "modpoll:members": [
+        "device_type_code",
+        "nominal_output_power",
+        "output_type",
+        "daily_output_energy",
+        "total_output_energy",
+        "inside_temperature",
+        "mppt_1_voltage",
+        "mppt_1_current",
+        "mppt_2_voltage",
+        "mppt_2_current",
+        "total_dc_power",
+        "grid_voltage_a",
+        "grid_voltage_b",
+        "grid_voltage_c"
+      ]
+    },
+    {
+      "modv:entity": "InputRegister",
+      "modv:address": 5032,
+      "modv:quantity": 3,
+      "modpoll:members": [
+        "reactive_power",
+        "power_factor"
+      ]
+    },
+    {
+      "modv:entity": "InputRegister",
+      "modv:address": 5213,
+      "modv:quantity": 2,
+      "modpoll:members": [
+        "battery_power"
+      ]
+    },
+    {
+      "modv:entity": "InputRegister",
+      "modv:address": 5241,
+      "modv:quantity": 1,
+      "modpoll:members": [
+        "grid_frequency"
+      ]
+    },
+    {
+      "modv:entity": "InputRegister",
+      "modv:address": 5600,
+      "modv:quantity": 8,
+      "modpoll:members": [
+        "meter_active_power",
+        "meter_active_power_a",
+        "meter_active_power_b",
+        "meter_active_power_c"
+      ]
+    },
+    {
+      "modv:entity": "InputRegister",
+      "modv:address": 5630,
+      "modv:quantity": 1,
+      "modpoll:members": [
+        "battery_current"
+      ]
+    },
+    {
+      "modv:entity": "InputRegister",
+      "modv:address": 5638,
+      "modv:quantity": 1,
+      "modpoll:members": [
+        "battery_capacity"
+      ]
+    },
+    {
+      "modv:entity": "InputRegister",
+      "modv:address": 5719,
+      "modv:quantity": 8,
+      "modpoll:members": [
+        "backup_current_a",
+        "backup_current_b",
+        "backup_current_c",
+        "backup_power_a",
+        "backup_power_b",
+        "backup_power_c",
+        "total_backup_power"
+      ]
+    },
+    {
+      "modv:entity": "InputRegister",
+      "modv:address": 5730,
+      "modv:quantity": 4,
+      "modpoll:members": [
+        "backup_voltage_a",
+        "backup_voltage_b",
+        "backup_voltage_c",
+        "backup_frequency"
+      ]
+    },
+    {
+      "modv:entity": "InputRegister",
+      "modv:address": 12999,
+      "modv:quantity": 48,
+      "modpoll:members": [
+        "running_state",
+        "power_flow_status",
+        "daily_pv_generation",
+        "total_pv_generation",
+        "daily_export_energy_from_pv",
+        "total_export_energy_from_pv",
+        "load_power",
+        "export_power",
+        "daily_battery_charge_from_pv",
+        "total_battery_charge_from_pv",
+        "daily_direct_consumption",
+        "total_direct_consumption",
+        "battery_voltage",
+        "battery_soc",
+        "battery_soh",
+        "battery_temperature",
+        "daily_battery_discharge_energy",
+        "total_battery_discharge_energy",
+        "daily_self_consumption",
+        "phase_current_a",
+        "phase_current_b",
+        "phase_current_c",
+        "total_active_power",
+        "daily_import_energy",
+        "total_import_energy",
+        "daily_charge_energy",
+        "total_charge_energy",
+        "daily_export_energy",
+        "total_export_energy"
+      ]
+    },
+    {
+      "modv:entity": "InputRegister",
+      "modv:address": 13049,
+      "modv:quantity": 20,
+      "modpoll:members": [
+        "inverter_alarm",
+        "grid_side_fault",
+        "system_fault_1",
+        "system_fault_2",
+        "dc_side_fault",
+        "permanent_fault",
+        "bdc_side_fault",
+        "bdc_side_permanent_fault",
+        "battery_fault",
+        "battery_alarm"
+      ]
+    }
+  ]
+}
