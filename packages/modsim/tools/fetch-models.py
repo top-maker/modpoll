@@ -13,6 +13,25 @@ ROOT = Path(__file__).resolve().parents[1]
 MAX_BYTES = 2 * 1024 * 1024
 
 
+def current_identifiers(payload):
+    """Replace the profile 0.2 identifiers in a local copy of a verified Thing Model.
+
+    The pinned catalog commit predates profile 1.0; nothing else in the file changes. An
+    older released interpreter has no such constants and reads the file as published.
+    """
+    try:
+        from modpoll_wot import NAMESPACE, PROFILE_VERSION
+    except ImportError:
+        return payload
+    return payload.replace(
+        b'"modpoll:version": "0.2"',
+        f'"modpoll:version": "{PROFILE_VERSION}"'.encode(),
+    ).replace(
+        b'"https://top-maker.github.io/modpoll/vocab/wot-modbus#"',
+        f'"{NAMESPACE}"'.encode(),
+    )
+
+
 def fetch(lock_path, destination):
     lock = yaml.safe_load(Path(lock_path).read_text())
     if not re.fullmatch(r"[0-9a-f]{40}", lock["revision"]):
@@ -37,6 +56,8 @@ def fetch(lock_path, destination):
             payload = response.read(MAX_BYTES + 1)
         if len(payload) > MAX_BYTES or hashlib.sha256(payload).hexdigest() != digest:
             raise ValueError(f"Catalog content/hash mismatch: {name}")
+        if name.endswith(".tm.json"):
+            payload = current_identifiers(payload)
         pending.append((target, payload))
     if not pending:
         raise ValueError("No locked input files")

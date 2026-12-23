@@ -2,13 +2,13 @@
   "@context": [
     "https://www.w3.org/2022/wot/td/v1.1",
     {
-      "modpoll": "https://top-maker.github.io/modpoll/vocab/wot-modbus#",
+      "modpoll": "https://w3id.org/modpoll/vocab#",
       "modv": "https://www.w3.org/2019/wot/modbus",
       "xsd": "http://www.w3.org/2001/XMLSchema#"
     }
   ],
   "title": "eastron001",
-  "modpoll:version": "0.2",
+  "modpoll:version": "1.0",
   "properties": {
     "PHASE_1_LINE_TO_NEUTRAL_VOLTS": {
       "type": "number",

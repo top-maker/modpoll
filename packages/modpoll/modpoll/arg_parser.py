@@ -101,7 +101,7 @@ def get_parser():
         action="append",
         default=[],
         metavar="NAME=JSON",
-        help="Typed TM placeholder binding (requires the profile 0.2 interpreter)",
+        help="Typed TM placeholder binding (requires the executable profile interpreter)",
     )
     parser.add_argument(
         "--unit-id",
@@ -133,7 +133,7 @@ def get_parser():
     )
     parser.add_argument(
         "--tcp",
-        help="Explicit TCP host; a profile 0.2 TD uses its endpoint when omitted",
+        help="Explicit TCP host; a profile 1.0 TD uses its endpoint when omitted",
     )
     parser.add_argument(
         "--tcp-port",

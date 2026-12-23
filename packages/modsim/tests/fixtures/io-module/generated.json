@@ -1,6 +1,6 @@
 {
   "source": "adam-6024.tm.json",
-  "source_sha256": "4c2aee3334faf6622f4ee34a23108fa0ec100a6b3110a78200eee79da8935596",
+  "source_sha256": "2f2f012baa94b25c2a0c239f2ac5764abb265c08ad9ddab885244cde9c593760",
   "generator": {
     "package": "modpoll-wot",
     "version": "0.7.0a4"
@@ -13,7 +13,7 @@
   "artifacts": {
     "adam-6024.generated.td.json": {
       "target": "project",
-      "sha256": "7362621b233d323f231c838c62f7a768f040a9b296edb513991ea044baebc458"
+      "sha256": "e352f80f4b9c8ce70babe4fcb7980646ecd99c29b80a2f25158be05f909a07fb"
     }
   }
 }

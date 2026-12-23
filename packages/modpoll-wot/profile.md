@@ -1,7 +1,7 @@
-# Executable profile 0.2
+# Executable profile 1.0
 
 modpoll and modsim read Thing Models through `modpoll-wot`, which executes only
-profile 0.2; profile 0.1 must be [migrated](https://github.com/top-maker/modpoll/blob/v2/packages/modpoll-wot/CONTRACT.md) before use. Package,
+profile 1.0; profiles 0.1 and 0.2 must be [migrated](https://github.com/top-maker/modpoll/blob/v2/packages/modpoll-wot/CONTRACT.md) before use. Package,
 profile and report schema versions are independent. This is a prerelease
 contract: it can still change before the first stable version.
 
@@ -10,7 +10,14 @@ contract: it can still change before the first stable version.
 Product TM is the maintained source; TD is a generated instance artifact and a
 supported input. A single `--config` accepts either format based on content,
 independently of filename/URL. Invalid input fails its selected schema without
-retrying another kind. Fixed vocabulary aliases are required.
+retrying another kind. A document declares `"modpoll:version": "1.0"`, and its
+`@context` binds these fixed vocabulary aliases:
+
+| Prefix | Address |
+| --- | --- |
+| `modpoll` | `https://w3id.org/modpoll/vocab#` |
+| `modv` | `https://www.w3.org/2019/wot/modbus` |
+| `xsd` | `http://www.w3.org/2001/XMLSchema#` |
 
 Property DataSchemas hold standard types, access flags, units and constraints.
 Forms supply literal PDU addresses, quantities, raw `modv:type`, entities and

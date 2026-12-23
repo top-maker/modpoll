@@ -49,8 +49,8 @@ jobs:
         run: |
           vocab="$RUNNER_TEMP/vocab"
           cp -r packages/modpoll-wot/vocab/wot-modbus "$vocab"
-          cp packages/modpoll-wot/modpoll_wot/schemas/acquisition-0.2.json "$vocab/"
-          cp packages/modpoll-wot/profile.md "$vocab/contract-0.2.txt"
+          cp packages/modpoll-wot/modpoll_wot/schemas/acquisition-1.0.json "$vocab/"
+          cp packages/modpoll-wot/profile.md "$vocab/contract-1.0.txt"
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: gh-pages

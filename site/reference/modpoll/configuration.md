@@ -16,7 +16,7 @@ The v1 CSV row format (`device`, `poll` and `ref` rows) keeps its original seman
 spaces with underscores, a blank access column defaults to `r`, the scale column multiplies the decoded value,
 and bit-table point addresses identify eight-bit groups. `--unit-id` overrides the per-device ID column;
 `--param` placeholder bindings require a Thing Model and are rejected for CSV. The canonical
-`examples/modsim.csv` produces the same four blocks and 37 points as `examples/modsim.tm.json`. Only profile 0.2
+`examples/modsim.csv` produces the same four blocks and 37 points as `examples/modsim.tm.json`. Only profile 1.0
 is accepted; older profiles must be migrated. Details are in the
 [modpoll-wot profile](../modpoll-wot/profile.md).
 
@@ -30,9 +30,9 @@ The interpreter validates the official, locally bundled TD/TM 1.1 schema, the pr
 cross-field acquisition semantics. It does not fetch context files or schemas. The local and URL input limit is
 1 MiB and the JSON nesting limit is 64. Duplicate JSON keys and non-finite numbers are rejected.
 
-Profile 0.2 places standard types, access flags and units on properties, and standard Modbus Forms carry each
+Profile 1.0 places standard types, access flags and units on properties, and standard Modbus Forms carry each
 property's raw mapping. `modpoll:acquisition` preserves declared block boundaries, order and holes. Profile 0.1
-input is rejected rather than translated or silently accepted. These acquisition semantics are a project
+and 0.2 input is rejected rather than translated or silently accepted. These acquisition semantics are a project
 extension, not a W3C standard. The selected subset does not execute arbitrary TD protocol bindings.
 
 The executable contract and its test vectors live in modpoll-wot ([profile](../modpoll-wot/profile.md),
@@ -46,9 +46,9 @@ implement the project's acquisition and transform extensions. See
 [v1 compatibility](v1-compatibility.md) for intentional fixes and
 [migrating from v1 CSV](../../guide/migrate-from-v1-csv.md) for the conversion procedure.
 
-## Standard Form profile 0.2
+## Standard Form profile 1.0
 
-The shared modpoll-wot package provides profile 0.2 with standard Form mappings and explicit blocks; modpoll uses
+The shared modpoll-wot package provides profile 1.0 with standard Form mappings and explicit blocks; modpoll uses
 an exact published modpoll-wot version. See the [profile](../modpoll-wot/profile.md) for API details, parameter
 precedence, necessary extensions and external consumer limits. The source example is
 `examples/modsim.tm.json`, with its generated local TCP instance `examples/modsim.generated.td.json`; both keep

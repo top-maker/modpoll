@@ -2,6 +2,8 @@
   "model": "conformance.tm.json",
   "vectors": [
     {"rule": "profile-version", "patch": [{"op": "replace", "path": "/modpoll:version", "value": "0.1"}]},
+    {"rule": "old-version", "patch": [{"op": "replace", "path": "/modpoll:version", "value": "0.2"}]},
+    {"rule": "old-namespace", "patch": [{"op": "replace", "path": "/@context/1/modpoll", "value": "https://top-maker.github.io/modpoll/vocab/wot-modbus#"}]},
     {"rule": "document-kind", "patch": [{"op": "remove", "path": "/@type"}]},
     {"rule": "placeholder-unbound", "patch": [{"op": "replace", "path": "/description", "value": "Site {{SITE}}"}]},
     {"rule": "placeholder-malformed", "patch": [{"op": "replace", "path": "/description", "value": "Site {{SITE"}]},

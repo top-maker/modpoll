@@ -1,16 +1,26 @@
-"""Executable profile 0.2: standard Forms, explicit blocks and TD instantiation."""
+"""Executable profile 1.0: standard Forms, explicit blocks and TD instantiation."""
 
 import copy
 from dataclasses import replace
 import json
 import re
 
-from .acquisition import AcquisitionError, Group, type_width, validate_member, ENTITIES
+from .acquisition import (
+    ENTITIES,
+    NAMESPACE,
+    PROFILE_VERSION,
+    AcquisitionError,
+    Group,
+    type_width,
+    validate_member,
+)
 from .endpoint import _authority, _td_endpoint
 from .loading import _check_depth, _document_kind
 from .validation import validate_standard, validate_extension, validate_modbus
 
-VERSION = "0.2"
+# Identifiers of profile 0.2, recognized only to say how to migrate.
+OLD_VERSION = "0.2"
+OLD_NAMESPACE = "https://top-maker.github.io/modpoll/vocab/wot-modbus#"
 TYPES = {
     "xsd:unsignedShort": "uint16",
     "xsd:short": "int16",
@@ -183,6 +193,28 @@ def _validate_media(form, prop, dtype, scalar, bits, endian, path):
         seen.add(key)
 
 
+def _check_identifiers(document):
+    """Accept only the current version; name both replacements for an old document."""
+    version = document.get("modpoll:version")
+    context = document.get("@context")
+    old_namespace = any(
+        isinstance(item, dict) and item.get("modpoll") == OLD_NAMESPACE
+        for item in (context if isinstance(context, list) else [context])
+    )
+    if version == OLD_VERSION or (version == PROFILE_VERSION and old_namespace):
+        raise AcquisitionError(
+            "this document uses an identifier of profile 0.2; write "
+            f'"modpoll:version": "{PROFILE_VERSION}" and set the "modpoll" address '
+            f'in @context to "{NAMESPACE}"; nothing else has to change unless the '
+            "document uses a removed codec"
+        )
+    if version != PROFILE_VERSION:
+        raise AcquisitionError(
+            "unsupported executable profile; expected modpoll:version "
+            f"'{PROFILE_VERSION}'"
+        )
+
+
 def instantiate(document, *, host=None, port=None, unit_id=None, parameters=None):
     """Return a validated execution Model and effective TD, preserving the input.
 
@@ -194,10 +226,7 @@ def instantiate(document, *, host=None, port=None, unit_id=None, parameters=None
     if not isinstance(document, dict):
         raise AcquisitionError("document: expected object")
     _check_depth(document)
-    if document.get("modpoll:version") != VERSION:
-        raise AcquisitionError(
-            "unsupported executable profile; expected modpoll:version '0.2'"
-        )
+    _check_identifiers(document)
     kind = _document_kind(document)
     if parameters and kind != "tm":
         raise AcquisitionError("parameters are only valid for TM input")
@@ -252,8 +281,7 @@ def instantiate(document, *, host=None, port=None, unit_id=None, parameters=None
         if isinstance(item, dict):
             contexts.update(item)
     if (
-        contexts.get("modpoll")
-        != "https://top-maker.github.io/modpoll/vocab/wot-modbus#"
+        contexts.get("modpoll") != NAMESPACE
         or contexts.get("modv") != "https://www.w3.org/2019/wot/modbus"
         or contexts.get("xsd") != "http://www.w3.org/2001/XMLSchema#"
     ):
@@ -469,7 +497,7 @@ def instantiate(document, *, host=None, port=None, unit_id=None, parameters=None
         uid,
         (actual_host, actual_port) if authority else None,
         json.dumps(schemas, sort_keys=True, ensure_ascii=False),
-        VERSION,
+        PROFILE_VERSION,
     )
     return model, td
 

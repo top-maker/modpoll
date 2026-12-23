@@ -21,7 +21,7 @@ Downloads have a 15-second timeout and a 1 MiB limit, and use the shared bounded
 JSON loader. Only models are downloaded; no script is fetched or executed from a
 model. JSON-LD context URLs are vocabulary identifiers, not execution sources.
 
-The configured runtime supports profile 0.2 integer types (16/32/64-bit,
+The configured runtime supports profile 1.0 integer types (16/32/64-bit,
 signed/unsigned), IEEE float16/32/64, fixed-capacity UTF-8 strings, register and
 physical scalar booleans, physical boolean arrays, legacy register bool/bool8/
 bool16 arrays, register bit selectors and explicit legacy-MSB packed bit payloads.
@@ -42,7 +42,7 @@ Strings must fit their UTF-8 byte capacity, use zero padding and cannot end in
 NUL (consumers strip trailing NULs). Physical bit arrays have their declared
 length. Legacy register bool arrays retain the consumer's byte/LSB layout and
 preserve unused padding. No engineering-unit conversion is guessed for raw ADAM
-channels. Profile 0.2 is required; the unconfigured demonstration is unchanged.
+channels. Profile 1.0 is required; the unconfigured demonstration is unchanged.
 
 ## Managed deployments
 

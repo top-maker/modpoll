@@ -1,7 +1,8 @@
 <!doctype html>
-<html lang="en"><meta charset="utf-8"><title>Modpoll WoT acquisition vocabulary 0.1 and 0.2</title>
-<body><h1>Modpoll WoT acquisition vocabulary 0.1 and 0.2</h1>
-<p>Namespace: <code>https://top-maker.github.io/modpoll/vocab/wot-modbus#</code>.
+<html lang="en"><meta charset="utf-8"><title>Modpoll WoT acquisition vocabulary</title>
+<body><h1>Modpoll WoT acquisition vocabulary</h1>
+<p>Namespace of profile 1.0: <code>https://w3id.org/modpoll/vocab#</code>.
+Profiles 0.1 and 0.2 used the address of this page followed by <code>#</code>.
 This project extension describes ordered block reads and decoding. It is not a W3C standard.
 The <a href="https://w3c.github.io/wot-binding-templates/bindings/protocols/modbus/">W3C draft Modbus binding</a>
 provides <code>modv:</code> entity, address, quantity and byte/word-order terms.</p>
@@ -11,7 +12,7 @@ See the <a href="../../v2/reference/modpoll-wot/profile.html">profile documentat
 <a href="acquisition-0.1.json">extension schema 0.1</a> and
 <a href="contract-0.1.txt">complete contract 0.1</a>.</p>
 <dl>
-<dt id="version">modpoll:version</dt><dd>Root profile identifier, <code>0.1</code> or <code>0.2</code>, with separate fixed semantics.</dd>
+<dt id="version">modpoll:version</dt><dd>Root profile identifier, <code>1.0</code>. The earlier <code>0.1</code> and <code>0.2</code> are no longer accepted.</dd>
 <dt id="acquisition">modpoll:acquisition</dt><dd>Ordered array of physical block reads. Boundaries, gaps and order are preserved; no automatic coalescing.</dd>
 <dt id="members">modpoll:members</dt><dd>Ordered property mappings for a block. Every property has exactly one mapping; distinct aliases may share a backing address.</dd>
 <dt id="property">modpoll:property</dt><dd>Exact standard properties key, also used for output names.</dd>
@@ -24,19 +25,21 @@ See the <a href="../../v2/reference/modpoll-wot/profile.html">profile documentat
 new incompatible semantics require an explicit revision. Hosted vocabulary paths
 are preserved independently of the stable and preview documentation trees.
 Model validity does not establish device-map correctness or stock-client support for these extensions.</p>
-<h2>Contract 0.2</h2>
-<p>See <a href="acquisition-0.2.json">schema 0.2</a> and
-<a href="contract-0.2.txt">contract 0.2</a>. Forms are the authority for address,
+<h2>Contract 1.0</h2>
+<p>See <a href="acquisition-1.0.json">schema 1.0</a> and
+<a href="contract-1.0.txt">contract 1.0</a>. Profile 1.0 keeps the semantics of 0.2
+(<a href="acquisition-0.2.json">schema 0.2</a>, <a href="contract-0.2.txt">contract 0.2</a>)
+under a new version and namespace. Forms are the authority for address,
 raw type and byte/word order. Members are property names; group boundaries remain
-explicit. Bit-table offsets count physical bits in 0.2. Above definitions remain
-unchanged for 0.1 input.</p>
+explicit. Bit-table offsets count physical bits since 0.2. The definitions above
+describe 0.1 documents.</p>
 <dl>
 <dt id="audit">modpoll:audit</dt><dd>Removed in modpoll 2.0.0a5 and modpoll-wot 0.3.0a3. A full read executes the whole <code>modpoll:acquisition</code> plan.</dd>
 <dt id="codec">modpoll:codec</dt><dd>Form float16 or historical register boolean array codec, raw xsd:hexBinary.</dd>
 <dt id="byteLength">modpoll:byteLength</dt><dd>Exact UTF-8 byte capacity when different from the full register span.</dd>
 <dt id="bitPacking">modpoll:bitPacking</dt><dd>Explicit legacy-msb packed numeric/string bit-table interpretation.</dd>
 </dl>
-<p>In 0.2, bit extraction and multiplier are Form fields. Standard modv:type
+<p>Since 0.2, bit extraction and multiplier are Form fields. Standard modv:type
 replaces duplicate decoder mappings. External export rejects unsupported
 transforms rather than stripping them. No HTTP/cache service is implied.</p>
 </body></html>

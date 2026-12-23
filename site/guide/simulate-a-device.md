@@ -1,6 +1,6 @@
 # Simulate a device
 
-modsim runs simulated Modbus devices for development and integration testing. It reads profile 0.2 TM/TD input
+modsim runs simulated Modbus devices for development and integration testing. It reads profile 1.0 TM/TD input
 and [simulation data](../reference/modpoll-wot/profile.md#simulation-data), and runs independent devices on one
 Modbus TCP listener. Models, simulation data, the simulator and the client stay separate. Simulation is not
 evidence of physical device behavior.

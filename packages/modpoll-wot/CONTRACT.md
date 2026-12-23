@@ -1,7 +1,8 @@
-# Executable configuration contract 0.2
+# Executable configuration contract 1.0
 
 modpoll-wot executes only documents declaring
-`"modpoll:version": "0.2"`. Profile 0.1, missing versions and unknown versions
+`"modpoll:version": "1.0"` and binding the `modpoll` prefix in `@context` to
+`https://w3id.org/modpoll/vocab#`. Profiles 0.1 and 0.2, missing versions and unknown versions
 are rejected by model loading, instantiation, export and executable validation.
 Standard-only TM/TD schema validation is separate and does not promise execution.
 
@@ -11,24 +12,40 @@ property DataSchemas and Modbus Forms for raw types, addresses, quantities,
 access, units and ordering. Acquisition groups list property names and explicit
 request blocks. Bit-table offsets count physical bits, not eight-bit groups.
 
-To migrate an old profile, move member decoding metadata into property Forms,
+## Migrating from 0.2
+
+Make two replacements in each Thing Model or Thing Description:
+
+| Profile 0.2 | Profile 1.0 |
+| --- | --- |
+| `"modpoll:version": "0.2"` | `"modpoll:version": "1.0"` |
+| `"modpoll": "https://top-maker.github.io/modpoll/vocab/wot-modbus#"` in `@context` | `"modpoll": "https://w3id.org/modpoll/vocab#"` |
+
+Nothing else has to change unless the document uses a removed codec. A document with an old identifier is
+refused with a message that names both replacements. Neither value is part of a fingerprint, so point and
+model fingerprints stay the same. The version names the format, not the package.
+
+Python code finds the two values in `modpoll_wot.PROFILE_VERSION` and `modpoll_wot.NAMESPACE`.
+
+## Migrating from 0.1
+
+To migrate a 0.1 document, move member decoding metadata into property Forms,
 keep request boundaries and holes, convert bit-table member offsets to physical
 addresses, and derive Unit ID consistently from Forms/instance arguments.
-Changing only the version string is insufficient. Preserve known input/output
+Then use the identifiers of 1.0; changing only them is insufficient. Preserve known input/output
 vectors and revalidate the result; there is no implicit legacy conversion.
 
 Retained float16, packed-bit and register boolean codecs are explicit profile
-0.2 features, not profile 0.1 document support. Their semantics and third-party
+1.0 features, not profile 0.1 document support. Their semantics and third-party
 export limits remain documented in the profile.
 
 The profile 0.1 loader, Forms validator, schema and acceptance fixtures have
-been removed. Shared member/type checks validate profile 0.2 directly. The
+been removed. Shared member/type checks validate the current profile directly. The
 37-property example and independent vectors continue to cover values, requests,
 access rules, aliases, ordering and conversions.
 
-Package version and executable profile version are distinct. Existing profile
-0.2 semantics are preserved; removing the older executable input does not
-redefine profile 0.2.
+Package version and executable profile version are distinct. Profile 1.0 keeps
+the semantics of profile 0.2 under new identifiers.
 
 ## Version 0.7.0a4
 

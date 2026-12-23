@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 import unittest
 
-from modpoll_wot import AcquisitionError, load_model, parse_model
+from modpoll_wot import PROFILE_VERSION, AcquisitionError, load_model, parse_model
 
 from modpoll_wot.profile import instantiate, export_td
 
@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parent
 
 def numeric():
     d = json.loads((Path(__file__).parent / "fixtures/numeric.tm.json").read_text())
-    d["modpoll:version"] = "0.2"
+    d["modpoll:version"] = PROFILE_VERSION
     return d
 
 
@@ -380,7 +380,7 @@ class SupportedProfileTests(unittest.TestCase):
         from modpoll_wot import loads_model, parse_acquisition
         from modpoll_wot.validation import validate_extension
 
-        for version in ("0.1", "0.2-pilot", "9.9", None):
+        for version in ("0.1", "1.0-pilot", "9.9", None):
             document = numeric()
             if version is None:
                 del document["modpoll:version"]
@@ -388,9 +388,9 @@ class SupportedProfileTests(unittest.TestCase):
                 document["modpoll:version"] = version
             for operation in (parse_model, instantiate, export_td, parse_acquisition):
                 with self.subTest(version=version, entry=operation.__name__):
-                    with self.assertRaisesRegex(AcquisitionError, "expected.*0.2"):
+                    with self.assertRaisesRegex(AcquisitionError, "expected.*1.0"):
                         operation(document)
-            with self.assertRaisesRegex(AcquisitionError, "expected.*0.2"):
+            with self.assertRaisesRegex(AcquisitionError, "expected.*1.0"):
                 loads_model(json.dumps(document), source="old-device.tm.json")
             with self.assertRaises(AcquisitionError):
                 validate_extension(document)

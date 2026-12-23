@@ -5,7 +5,7 @@ import math
 from dataclasses import dataclass
 from pathlib import Path
 
-from .acquisition import AcquisitionError, Group
+from .acquisition import PROFILE_VERSION, AcquisitionError, Group
 
 MAX_BYTES = 1048576
 MAX_DEPTH = 64
@@ -19,7 +19,7 @@ class Model:
     unit_id: int
     endpoint: tuple[str, int] | None = None
     properties_json: str | None = None
-    profile_version: str = "0.2"
+    profile_version: str = PROFILE_VERSION
 
 
 def _pairs(pairs):

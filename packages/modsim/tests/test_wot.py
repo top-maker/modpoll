@@ -4,9 +4,11 @@ import json
 import os
 from pathlib import Path
 import socket
+import subprocess
 import sys
 
 import pytest
+from modpoll_wot import NAMESPACE, PROFILE_VERSION
 from ports import serve
 from pymodbus.client import ModbusTcpClient
 
@@ -43,14 +45,14 @@ def model(entity="InputRegister", start=1, names=None):
         "@context": [
             "https://www.w3.org/2022/wot/td/v1.1",
             {
-                "modpoll": "https://top-maker.github.io/modpoll/vocab/wot-modbus#",
+                "modpoll": NAMESPACE,
                 "modv": "https://www.w3.org/2019/wot/modbus",
                 "xsd": "http://www.w3.org/2001/XMLSchema#",
             },
         ],
         "@type": "tm:ThingModel",
         "title": "raw-fixture",
-        "modpoll:version": "0.2",
+        "modpoll:version": PROFILE_VERSION,
         "properties": properties,
         "modpoll:acquisition": [
             {
@@ -183,3 +185,24 @@ def test_defaults_and_constraints_are_respected(tmp_path):
         args.model_initialization["origins"]["AI0_RAW"]
         == "synthetic type/constraint fallback"
     )
+
+
+def test_old_identifiers_stop_the_simulator_with_both_replacements(tmp_path):
+    current = json.dumps(model())
+    old = current.replace(
+        '"modpoll:version": "1.0"', '"modpoll:version": "0.2"'
+    ).replace(NAMESPACE, "https://top-maker.github.io/modpoll/vocab/wot-modbus#")
+    path = tmp_path / "old.tm.json"
+    path.write_text(old)
+    result = subprocess.run(
+        [sys.executable, "-m", "modsim", "--config", str(path), "--port", "5020"],
+        cwd=tmp_path,
+        env={**os.environ, "PYTHONPATH": str(ROOT)},
+        capture_output=True,
+        text=True,
+        timeout=20,
+    )
+    output = result.stdout + result.stderr
+    assert result.returncode != 0
+    assert '"modpoll:version": "1.0"' in output
+    assert "https://w3id.org/modpoll/vocab#" in output

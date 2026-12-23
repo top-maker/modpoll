@@ -5,7 +5,15 @@ Consumers import from this package only; its submodules are not a public interfa
 
 from importlib.metadata import version as _version
 
-from .acquisition import AcquisitionError, Group, Member, parse_acquisition, type_width
+from .acquisition import (
+    NAMESPACE,
+    PROFILE_VERSION,
+    AcquisitionError,
+    Group,
+    Member,
+    parse_acquisition,
+    type_width,
+)
 from .loading import MAX_BYTES, Model, load_document, load_model, loads_model, parse_model
 from .validation import ModelValidationError, validate_standard
 from .profile import instantiate, export_td, parse_parameters
@@ -37,6 +45,8 @@ __version__ = _version("modpoll-wot")
 
 __all__ = [
     "__version__",
+    "PROFILE_VERSION",
+    "NAMESPACE",
     "MAX_BYTES",
     "load_document",
     "type_width",

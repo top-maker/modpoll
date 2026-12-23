@@ -21,6 +21,7 @@ from decimal import Decimal
 
 import modpoll_wot
 import pytest
+from modpoll_wot import NAMESPACE, PROFILE_VERSION
 from conftest import ROOT, endpoint_arguments, run_modpoll, simulator
 from pymodbus.client import ModbusTcpClient
 
@@ -133,14 +134,14 @@ def document(selected=POINTS):
         "@context": [
             "https://www.w3.org/2022/wot/td/v1.1",
             {
-                "modpoll": "https://top-maker.github.io/modpoll/vocab/wot-modbus#",
+                "modpoll": NAMESPACE,
                 "modv": "https://www.w3.org/2019/wot/modbus",
                 "xsd": "http://www.w3.org/2001/XMLSchema#",
             },
         ],
         "@type": "tm:ThingModel",
         "title": "round-trip-matrix",
-        "modpoll:version": "0.2",
+        "modpoll:version": PROFILE_VERSION,
         "properties": properties,
         "modpoll:acquisition": groups,
     }

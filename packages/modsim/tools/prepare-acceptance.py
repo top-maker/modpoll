@@ -1,4 +1,4 @@
-"""Prepare immutable release fixtures outside Git without changing model bytes."""
+"""Prepare immutable release fixtures outside Git, with the models as fetch-models.py writes them."""
 
 from pathlib import Path
 import subprocess

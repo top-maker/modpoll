@@ -1,11 +1,11 @@
-"""Independent acceptance vectors for the profile 0.2 configuration contract."""
+"""Independent acceptance vectors for the executable configuration contract."""
 
 import copy
 from pathlib import Path
 import unittest
 from unittest.mock import patch
 
-from modpoll_wot import AcquisitionError, export_td
+from modpoll_wot import NAMESPACE, PROFILE_VERSION, AcquisitionError, export_td
 from modpoll_wot.loading import load_model, loads_model, parse_model
 
 ROOT = Path(__file__).resolve().parent
@@ -51,14 +51,14 @@ def scalar(dtype="uint16", type_="integer"):
         "@context": [
             "https://www.w3.org/2022/wot/td/v1.1",
             {
-                "modpoll": "https://top-maker.github.io/modpoll/vocab/wot-modbus#",
+                "modpoll": NAMESPACE,
                 "modv": "https://www.w3.org/2019/wot/modbus",
                 "xsd": "http://www.w3.org/2001/XMLSchema#",
             },
         ],
         "@type": "tm:ThingModel",
         "title": "test",
-        "modpoll:version": "0.2",
+        "modpoll:version": PROFILE_VERSION,
         "properties": {"value": {"type": type_, "readOnly": True, "forms": [form]}},
         "modpoll:acquisition": [
             {

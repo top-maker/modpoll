@@ -17,6 +17,8 @@ MODEL = json.loads((FIXTURES / VECTORS["model"]).read_bytes())
 # own rule would stop testing that rule, so the answer is part of the check.
 ANSWERS = {
     "profile-version": "unsupported executable profile",
+    "old-version": "identifier of profile 0.2",
+    "old-namespace": "identifier of profile 0.2",
     "document-kind": "'href' is a required property",
     "placeholder-unbound": "unbound TM placeholder",
     "placeholder-malformed": "malformed TM placeholder",
