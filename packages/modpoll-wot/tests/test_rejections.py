@@ -24,6 +24,7 @@ ANSWERS = {
     "placeholder-malformed": "malformed TM placeholder",
     "title-blank": "title cannot be empty",
     "security-scheme": "supports only nosec",
+    "security-undefined": "is not in securityDefinitions",
     "root-feature": "unsupported executable profile feature",
     "import": "imports are not supported",
     "root-modbus-field": "field outside Forms and read blocks",

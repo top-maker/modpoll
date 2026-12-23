@@ -267,8 +267,9 @@ def instantiate(document, *, host=None, port=None, unit_id=None, parameters=None
             raise AcquisitionError(
                 f"{place}: this Modbus configuration subset supports only nosec"
             )
-    if any(name not in definitions for name in security):
-        raise AcquisitionError("this Modbus configuration subset supports only nosec")
+    for name in security:
+        if name not in definitions:
+            raise AcquisitionError(f"/security: {name!r} is not in securityDefinitions")
     for key in (
         "actions",
         "events",
