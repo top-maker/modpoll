@@ -15,7 +15,9 @@ from .acquisition import (
     validate_member,
 )
 from .endpoint import _authority, _td_endpoint
+from .fields import INFO, check_fields
 from .loading import _check_depth, _document_kind
+from .readings import parse_reading_tags
 from .validation import validate_standard, validate_extension, validate_modbus
 
 # Identifiers of profile 0.2, recognized only to say how to migrate.
@@ -240,7 +242,11 @@ def instantiate(document, *, host=None, port=None, unit_id=None, parameters=None
         bindings["PORT"] = port
     if unit_id is not None:
         bindings["UNIT_ID"] = unit_id
-    td = _substitute(document, bindings, used)
+    # Remarks are copied as they are: a placeholder in them is only text.
+    td = {
+        key: copy.deepcopy(value) if key == INFO else _substitute(value, bindings, used)
+        for key, value in document.items()
+    }
     if set(explicit) - used:
         raise AcquisitionError(f"unused TM parameters: {sorted(set(explicit) - used)}")
     _check_depth(td)
@@ -253,7 +259,6 @@ def instantiate(document, *, host=None, port=None, unit_id=None, parameters=None
     definitions = td.get("securityDefinitions", {})
     if any(definitions.get(name, {}).get("scheme") != "nosec" for name in security):
         raise AcquisitionError("this Modbus configuration subset supports only nosec")
-    validate_extension(td)
     for key in (
         "actions",
         "events",
@@ -266,16 +271,9 @@ def instantiate(document, *, host=None, port=None, unit_id=None, parameters=None
     ):
         if td.get(key):
             raise AcquisitionError(f"/{key}: unsupported executable profile feature")
-    if any(key.startswith("modv:") for key in td):
-        raise AcquisitionError(
-            "root Modbus fields are unsupported; use Forms or instance arguments"
-        )
-    if any(
-        key.startswith("modpoll:")
-        and key not in ("modpoll:version", "modpoll:acquisition")
-        for key in td
-    ):
-        raise AcquisitionError("unsupported root project extension")
+    check_fields(td)
+    validate_extension(td)
+    parse_reading_tags(td["properties"])
     contexts = {}
     for item in td.get("@context", []):
         if isinstance(item, dict):
@@ -300,8 +298,6 @@ def instantiate(document, *, host=None, port=None, unit_id=None, parameters=None
         raise AcquisitionError("/properties: expected nonempty object")
     for name, prop in properties.items():
         path = f"/properties/{name}/forms"
-        if any(key.startswith(("modpoll:", "modv:")) for key in prop):
-            raise AcquisitionError(f"{path}: protocol metadata belongs in Forms")
         forms = prop.get("forms", [])
         if not isinstance(forms, list) or not forms:
             raise AcquisitionError(f"{path}: a property needs Forms")

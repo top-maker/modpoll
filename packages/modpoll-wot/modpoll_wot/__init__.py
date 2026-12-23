@@ -17,6 +17,7 @@ from .acquisition import (
 from .loading import MAX_BYTES, Model, load_document, load_model, loads_model, parse_model
 from .validation import ModelValidationError, validate_standard
 from .profile import instantiate, export_td, parse_parameters
+from .readings import ReadingTag
 from .delivery import project_point_table
 from .simulation import DataError, SimulationData, load_simulation_data, scaled_raw
 from .session import (
@@ -38,6 +39,7 @@ from .verification import (
     identity_result,
     model_fingerprint,
     point_fingerprints,
+    reading_tags,
     validate_report,
 )
 
@@ -71,6 +73,8 @@ __all__ = [
     "identity_result",
     "model_fingerprint",
     "point_fingerprints",
+    "ReadingTag",
+    "reading_tags",
     "validate_report",
     "project_point_table",
     "instantiate",

@@ -90,6 +90,72 @@ scheduler, cache or waveform is implied. Unsupported pollingTime/timeout executi
 inheritance, optional members, imports, root operations and non-nosec security
 fail explicitly. These are defined subset limits, not silent fallback behavior.
 
+## Unknown fields
+
+An unknown field that could affect a reading is refused, and the message gives its place as a JSON Pointer,
+such as `/properties/power/forms/0/modpoll:scale: unsupported field`.
+
+| Where | What is accepted |
+| --- | --- |
+| A Form or a read block | Only the fields of this profile, with or without a prefix |
+| The root | `modpoll:version`, `modpoll:acquisition` and `modpoll:info`; no other `modpoll:` and no `modv:` field |
+| Anywhere else, at any depth, such as a property, its `items` or a security definition | No `modpoll:` or `modv:` field |
+
+Any other field outside Forms and read blocks is accepted when the W3C schemas accept it, and never affects a
+reading. The keys directly inside `properties`, `securityDefinitions`, `schemaDefinitions` and `uriVariables`
+are names, not fields, so any prefix is allowed there. A property name has 1 to 128 characters, counted as
+Unicode code points. JavaScript's `length` counts UTF-16 units instead; use `[...name].length` there.
+
+The names `modpoll:valueOffset`, `modpoll:multiplierRegister` and `modpoll:invalidValues` are reserved for later
+versions of the format and refused until then.
+
+## Remarks
+
+`modpoll:info` is the one place for remarks. It is an optional object in the root of a TM or TD. Remarks on a
+point are kept under its name:
+
+```json
+"modpoll:info": {
+  "source": "Communication manual V1.2",
+  "power": {"note": "Updated once per second"}
+}
+```
+
+**Nothing that affects a reading, an address, writing or safety may be put there.** Such information needs a
+field of the format, because every tool may ignore this object.
+
+Its content is not interpreted: every key and every JSON value is accepted, placeholders in it stay as they are
+and do not count as a use of a parameter, and nothing in it causes a warning. It does not contribute to
+fingerprints, and the `project` export copies it unchanged. It holds at most 16 KiB (16384 bytes) as compact
+UTF-8 JSON: no whitespace between tokens, and characters written as themselves unless JSON requires an escape.
+Languages can write the same number differently (`1e16`), so stay clear of the limit when remarks hold numbers.
+
+The checks of the whole document come first and also apply inside this object: valid JSON without duplicate
+keys, at most 64 levels of nesting, and at most 1 MiB.
+
+## Reading tags
+
+A common reading is a value that a catalog defines for a category of devices, such as the voltage between L1 and
+neutral. A tag in the standard field `@type` of a property marks the point that holds it:
+
+```json
+"@type": "modpoll:reading/voltage/l1-n"
+```
+
+- `modpoll:reading/` is followed by the name of the reading: 1 to 8 parts separated by `/`, at most 128
+  characters including the separators. Each part has lower-case letters `a`–`z` and digits, with single hyphens inside.
+- When the last part ends with a hyphen and digits, the digits are a channel number: `pv-voltage/mppt-3`. It is a
+  whole number from 0 to 999999 without leading zeros. Readings that differ only in this number form a group.
+  A name without a number, such as `current/l1`, stands alone.
+- A property has at most one such tag, and a model uses each reading at most once.
+- Any other `@type` value that starts with `modpoll:` is refused, and so is a tag anywhere but on a property. Values
+  of other vocabularies are allowed next to a tag.
+
+This package checks only the form of a tag; the catalog owns the lists of readings. Tags do not contribute to
+fingerprints. `reading_tags(model)` accepts a TM or TD, as a parsed document or exact bytes, and returns
+`{property: ReadingTag}` for the readable points that have a tag. A `ReadingTag` has the whole name as `reading`,
+and for a numbered reading the name without the number as `group` and the number as `channel`; both are `None` otherwise.
+
 ## API and CLI
 
 ```python
@@ -220,8 +286,21 @@ this loader refuses. `tests/fixtures/conformance.rejections.json`, next to the f
 lists documents that must be refused: each vector is a JSON Patch (RFC 6902, `add`, `replace` and `remove` only)
 applied to `conformance.tm.json`, with the name of the rule that refuses the result. The unchanged model must be
 accepted. The rule names group the vectors for readers and are not an error code contract; `schema` marks a vector
-that one of the bundled JSON Schemas already refuses. Two differences cannot be expressed as vectors, because they
+that one of the bundled JSON Schemas already refuses. When a vector has `field`, the message must name that field
+and its place; the value is its JSON Pointer (RFC 6901). Two differences cannot be expressed as vectors, because they
 disappear when JSON is parsed outside Python: duplicate object keys, and an integer written as a float such as `1.0`.
+
+### Acceptance vectors
+
+`tests/fixtures/conformance.acceptances.json` lists documents that must be accepted, as patches of the same kind
+applied to the same model; `case` only names the vector. Each patched document keeps the model fingerprint and
+every point fingerprint in the file named by `fingerprints`. Two optional fields say what else to expect:
+
+- `points`: the fingerprints of the properties that the patch adds, or null for a write-only property.
+- `readings`: the reading tags of all readable points, each with `reading`, `group` and `channel`. Without this
+  field no readable point has a tag.
+
+An implementation that exports documents must also copy `modpoll:info` unchanged in these vectors.
 
 ## Verification reports
 

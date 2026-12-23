@@ -12,6 +12,7 @@ from jsonschema import Draft202012Validator
 from .acquisition import AcquisitionError
 from .loading import _loads_document
 from .profile import instantiate
+from .readings import ReadingTag, parse_reading_tags
 
 FINGERPRINT_VERSION = "pf1"
 MODEL_FINGERPRINT_VERSION = "mf1"
@@ -127,6 +128,20 @@ def identity_constants(model) -> dict[str, object]:
         name: prop["const"]
         for name, prop in effective["properties"].items()
         if "const" in prop and canonical_point(prop) is not None
+    }
+
+
+def reading_tags(model) -> dict[str, ReadingTag]:
+    """Return the reading tag of each readable point of a TM or TD that has one."""
+    try:
+        _, effective = instantiate(_document(model))
+    except (TypeError, RecursionError) as exc:
+        raise AcquisitionError(str(exc)) from exc
+    properties = effective["properties"]
+    return {
+        name: tag
+        for name, tag in parse_reading_tags(properties).items()
+        if canonical_point(properties[name]) is not None
     }
 
 
