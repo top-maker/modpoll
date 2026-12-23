@@ -121,6 +121,7 @@ run = [
   { task = "modsim:catalog-interop" },
   { task = "modpoll:interop" },
   { task = "integration:test" },
+  { task = "offline:test" },
   { task = "docs:build" },
   { task = "docs:links" },
 ]
@@ -434,6 +435,48 @@ set -euo pipefail
 command -v npm >/dev/null || { echo "integration:test: npm is required for the node-wot reader" >&2; exit 1; }
 npm ci --prefix packages/modpoll/tools/wot-interop --ignore-scripts --no-audit --no-fund
 uv run --locked --no-sync pytest -q integration "$@"
+"""
+
+[tasks."offline:test"]
+description = "Install the three wheels in a container and use them with no network but loopback: read, export, report, simulate and replay; part of check:full (needs network and Docker)"
+run = """
+#!/usr/bin/env bash
+set -euo pipefail
+command -v docker >/dev/null || { echo "offline:test: docker is required" >&2; exit 1; }
+docker info >/dev/null 2>&1 || { echo "offline:test: the Docker daemon is not reachable" >&2; exit 1; }
+work=$(mktemp -d "${TMPDIR:-/tmp}/modpoll-offline.XXXXXX")
+container="modpoll-offline-$$-$RANDOM"
+cleanup() {
+  docker rm -f "$container" >/dev/null 2>&1 || true
+  if [ -s "$work/image" ]; then docker rmi -f "$(cat "$work/image")" >/dev/null 2>&1 || true; fi
+  rm -rf -- "$work"
+}
+trap cleanup EXIT
+for package in modpoll-wot modpoll modsim; do
+  uv build --quiet --wheel --no-sources --package "$package" --out-dir "$work/context/dist"
+done
+cp scripts/offline_check.py "$work/context/"
+# Installing needs the network; the container that runs the check has none.
+cat > "$work/context/Dockerfile" <<'DOCKERFILE'
+FROM python:3.12.13-slim
+COPY dist /dist
+RUN pip install --quiet --no-cache-dir --disable-pip-version-check /dist/*.whl
+COPY offline_check.py /offline_check.py
+DOCKERFILE
+docker build --quiet --iidfile "$work/image" "$work/context" >/dev/null
+check() {
+  docker run --rm --name "$container" --network "$1" "$(cat "$work/image")" python -I -u /offline_check.py
+}
+# The check must fail when an outside address can be reached: run it once with a network.
+status=0
+check bridge > "$work/self-check.log" 2>&1 || status=$?
+if [ "$status" -ne 3 ]; then
+  cat "$work/self-check.log" >&2
+  echo "offline:test: with a network the check exited with $status, not 3; the self-check needs a container that reaches 1.1.1.1:443 or 8.8.8.8:443" >&2
+  exit 1
+fi
+echo "offline:test: self-check passed: with a network the check fails"
+check none
 """
 
 [tasks."docs:build"]
