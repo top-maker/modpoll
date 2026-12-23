@@ -134,7 +134,9 @@ def patch_upload(monkeypatch, uploaded):
     monkeypatch.setattr(verification, "upload_report", fake_upload)
 
 
-def test_full_read_records_each_group_and_never_retries(monkeypatch, tmp_path, capsys):
+def test_report_read_records_each_group_and_never_retries(
+    monkeypatch, tmp_path, capsys
+):
     path = write_model(tmp_path, three_group_model())
     report_path = tmp_path / "report.json"
     client = FakeClient()
@@ -183,13 +185,13 @@ def test_full_read_records_each_group_and_never_retries(monkeypatch, tmp_path, c
     assert (
         "Group 2 of 3 (holding registers 10): exception code 02 (illegal data address).\n"
         "Group 3 of 3 (holding registers 20): no response.\n"
-        "Not a full read: 2 of 4 points read.\n"
+        "2 of 4 points in the report were read.\n"
     ) in out
-    assert "Only a full read can be uploaded." in out
+    assert "can be uploaded only when every one of its points" in out
     assert "Upload this report" not in out and "Continue?" not in out
 
 
-def test_full_read_of_a_healthy_device_succeeds_and_exports_a_snapshot(
+def test_report_read_of_a_healthy_device_succeeds_and_exports_a_snapshot(
     monkeypatch, tmp_path
 ):
     path = write_model(tmp_path, three_group_model())
@@ -295,9 +297,9 @@ def test_option_combinations_are_refused(argv, message, monkeypatch, caplog):
 
 def test_a_report_read_asks_each_group_once():
     args = get_parser().parse_args(["-f", "x", "--tcp", "h"])
-    args.full_read = True
+    args.verify = True
     assert modbus_task._read_options(args) == {"retries": 0}
-    args.full_read = False
+    args.verify = False
     assert modbus_task._read_options(args) == {"retries": 1}
     args.once = True
     assert modbus_task._read_options(args) == {"retries": 0}
@@ -472,7 +474,7 @@ def test_failures_are_reported_as_the_device_answered(monkeypatch, tmp_path, cap
         "Point ok1 (group 1): the answer could not be decoded as float32.\n"
         "Group 2 of 3 (holding registers 10): no response.\n"
         "Group 3 of 3: not tried.\n"
-        "Not a full read: 0 of 3 points read.\n"
+        "0 of 3 points in the report were read.\n"
     ) in out
     report = json.loads((tmp_path / "r.json").read_text())
     assert [p["read"] for p in report["points"]] == [
@@ -522,7 +524,7 @@ def test_identity_points_are_compared_on_this_computer(
     [
         (
             lambda r: r["points"][0].update(read="no-response"),
-            "Not a full read: 3 of 4",
+            "Only 3 of 4 points",
         ),
         (
             lambda r: r["points"][0].update(identity="mismatch"),
@@ -642,7 +644,7 @@ def test_without_a_match_a_search_or_a_catalog_request_follows(
     "code, message",
     [
         ("identity-missing", "Read them together with the other points."),
-        ("not-full-read", "only a full read can be uploaded"),
+        ("not-full-read", "reports that list every point"),
         ("unknown-model", "Request the product in the catalog: https://github.com/"),
     ],
 )

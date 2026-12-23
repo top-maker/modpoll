@@ -1,17 +1,20 @@
 """Verification of a Thing Model against a real device and its report (POLL-02a, POLL-06).
 
-With ``--report`` or ``--upload`` the read executes the whole
-``modpoll:acquisition`` plan once: read-only, no retries and a bounded
-timeout. The result per point is recorded in a verification report whose
-format and validation belong to modpoll-wot. The report holds no address,
+With ``--report`` the read covers a small set of points (see ``choose_points``):
+each block of the ``modpoll:acquisition`` plan that holds one of them is read
+once, as a whole, read-only, without retries and with a bounded timeout. The
+result per chosen point is recorded in a verification report whose format and
+validation belong to modpoll-wot. The report holds no address,
 Unit ID, serial number or value. Failures are reported as the device
-answered them, and only a full read whose identity points match can be
-uploaded; modpoll neither diagnoses nor changes the configuration.
+answered them, and only a report whose points were all read and whose identity
+points match can be uploaded; modpoll neither diagnoses nor changes the configuration.
 """
 
 import hashlib
 import json
 import os
+import shlex
+import subprocess
 import tempfile
 import urllib.parse
 import uuid
@@ -26,6 +29,13 @@ from . import __version__
 from .login import headers as api_headers
 
 MAX_TIMEOUT = 10.0
+MAX_POINTS = 32
+# Shown with every report; a report never verifies a whole model.
+NOT_PROVEN = (
+    "A report says nothing about points it does not list, including the second and later "
+    "channels of a group. A wrong address that answers also passes unless you compare the "
+    "value, and a report cannot prove that a device was read."
+)
 CATALOG_ISSUES = "https://github.com/top-maker/open-modbus-catalog/issues/new"
 
 TABLES = {
@@ -48,7 +58,8 @@ EXCEPTIONS = {
 }
 # What each refusal of the upload means, by the problem code ModioHub answers with.
 REFUSALS = {
-    "not-full-read": "Not every point was read; only a full read can be uploaded.",
+    "not-full-read": "The server accepts only reports that list every point of the Thing Model, "
+    "all read successfully. The report file is kept.",
     "identity-mismatch": "An identity point does not match the Thing Model, so the device may be a different product.",
     "identity-missing": "This product has identity points that the report does not include. "
     "Read them together with the other points.",
@@ -61,12 +72,14 @@ REFUSALS = {
 
 def validate_args(args):
     """Reject option combinations a command cannot honour, before anything is connected."""
-    args.full_read = args.report is not None
+    args.verify = args.report is not None
     if args.yes and args.upload is None and args.report is None:
         raise ValueError("--yes needs --report or --upload")
-    if (args.confirm or args.reject) and not args.full_read:
+    if (args.confirm or args.reject) and not args.verify:
         raise ValueError("--confirm and --reject need --report")
-    if args.upload is not None and not args.full_read:
+    if args.points is not None and not args.verify:
+        raise ValueError("--points needs --report")
+    if args.upload is not None and not args.verify:
         # Uploading a saved report does not read a device.
         if args.mqtt_host:
             raise ValueError("An uploaded report is not published to MQTT")
@@ -76,7 +89,7 @@ def validate_args(args):
     sources = list(args.config or [])
     if not sources:
         raise ValueError("One of --config/-f is required")
-    if not args.full_read:
+    if not args.verify:
         return
     if args.mqtt_host:
         raise ValueError("A verification report is not published to MQTT")
@@ -105,7 +118,7 @@ def resolve_models(args):
         if location.startswith(modpoll_wot.REFERENCE_PREFIX):
             payload, details = fetch_workspace_model(location, timeout=args.timeout)
             args.model_payloads[location] = payload
-            if args.full_read:
+            if args.verify:
                 args.model_source = {"source": "workspace", "ref": details["ref"]}
                 args.model_product = details["product"]
 
@@ -250,12 +263,128 @@ def catalog_request(report):
     return f"{CATALOG_ISSUES}?{query}"
 
 
+def choose_points(payload, named):
+    """The names of the points a report reads, in model order.
+
+    ``named`` are the points of ``--points``, or None. Without it a model with reading
+    tags gives its tagged points, of each group of numbered readings only the lowest
+    number, and a model without tags gives every point. The identity points are always
+    added. A choice that cannot be reported raises ValueError.
+    """
+    readable = list(modpoll_wot.point_fingerprints(payload))
+    identity = set(modpoll_wot.identity_constants(payload))
+    tags = modpoll_wot.reading_tags(payload)
+    if named is not None:
+        unknown = sorted(set(named) - set(readable))
+        if unknown:
+            raise ValueError(f"No readable point named {', '.join(unknown)}")
+        if not named:
+            raise ValueError("--points names no point")
+        chosen = set(named)
+    elif tags:
+        lowest = {group: min(members)[1] for group, members in _groups(tags).items()}
+        chosen = {
+            name
+            for name, tag in tags.items()
+            if tag.group is None or lowest[tag.group] == name
+        }
+    else:
+        chosen = set(readable)
+    chosen |= identity
+    return [name for name in readable if name in chosen]
+
+
+def _groups(tags):
+    """{group: [(channel, point name)]} of the numbered readings, in model order."""
+    groups = {}
+    for name, tag in tags.items():
+        if tag.group is not None:
+            groups.setdefault(tag.group, []).append((tag.channel, name))
+    return groups
+
+
+def _command_with_points(argv, payload, judged):
+    """This command line with --points added, naming a few points of the model."""
+    readable = list(modpoll_wot.point_fingerprints(payload))
+    identity = modpoll_wot.identity_constants(payload)
+    # A comma separates names, and a leading hyphen would read as an option.
+    usable = [n for n in readable if "," not in n and not n.startswith("-")]
+    wanted = [n for n in usable if n in judged]
+    wanted += [n for n in usable if n not in identity and n not in wanted][:3]
+    names = wanted[: max(MAX_POINTS - len(identity), 0)]
+    words = []
+    skip = False
+    # Without --export: it needs every block, which a few points may not cover.
+    for word in argv:
+        flag = word.split("=", 1)[0]
+        if skip:
+            skip = False
+        elif word.startswith("-o"):
+            skip = word == "-o"  # -oFILE carries its value
+        elif len(flag) > 2 and "--export".startswith(flag):
+            skip = "=" not in word
+        else:
+            words.append(word)
+    command = ["modpoll", *words, "--points", ",".join(names or usable[:1])]
+    return subprocess.list2cmdline(command) if os.name == "nt" else shlex.join(command)
+
+
+def restrict_read(handler, args, argv):
+    """Limit the read about to run to the chosen points, or raise ValueError.
+
+    ``args.report_points`` gets the chosen names. Blocks without one are not read.
+    """
+    payload = handler.model_bytes
+    judged = [name for name in [*args.confirm, *args.reject] if name != "all"]
+    chosen = choose_points(payload, args.points)
+    if args.points is None:
+        tagged = bool(modpoll_wot.reading_tags(payload))
+        if len(chosen) > MAX_POINTS:
+            why = (
+                f"The reading tags and identity points of this Thing Model give {len(chosen)} points"
+                if tagged
+                else f"This Thing Model has {len(chosen)} readable points and no reading tags"
+            )
+            raise ValueError(
+                f"{why}, and a report holds at most {MAX_POINTS}. Name the points to read "
+                "with --points NAME,... (the property names of the Thing Model), for example:\n"
+                f"  {_command_with_points(argv, payload, judged)}"
+            )
+    elif len(chosen) > MAX_POINTS:
+        raise ValueError(
+            f"--points and the identity points give {len(chosen)} points, "
+            f"and a report holds at most {MAX_POINTS}"
+        )
+    unknown = sorted(set(judged) - set(modpoll_wot.point_fingerprints(payload)))
+    if unknown:
+        raise ValueError(f"No readable point named {', '.join(unknown)}")
+    unread = sorted(set(judged) - set(chosen))
+    if unread:
+        raise ValueError(
+            f"Point {', '.join(unread)} is not read, so it cannot be confirmed or rejected; "
+            "name it with --points"
+        )
+    args.report_points = chosen
+    left_out = False
+    for device in handler.get_device_list():
+        device.shown = set(chosen)
+        for poller in device.pollerList:
+            poller.chosen = {p.name for p in poller.readablePoints} & device.shown
+            poller.disabled = not poller.chosen
+            left_out = left_out or poller.disabled
+    if args.export and left_out:
+        raise ValueError(
+            "--export cannot be used with this --report: the read leaves out blocks of "
+            "the Thing Model. Export in a run without --report."
+        )
+
+
 def _transport(args):
     return "rtu" if args.serial else "tcp"
 
 
 def _points(handler):
-    """(property, poller or None) for every readable property of the model, in model order."""
+    """The poller of each readable point, by name."""
     pollers = {}
     for device in handler.get_device_list():
         for poller in device.pollerList:
@@ -275,16 +404,16 @@ def build_report(handler, args):
         for point in device.points.values()
     }
     judged = (
-        {name: "confirmed" for name in fingerprints} if "all" in args.confirm else {}
+        {name: "confirmed" for name in args.report_points}
+        if "all" in args.confirm
+        else {}
     )
     judged.update({name: "confirmed" for name in args.confirm if name != "all"})
     judged.update({name: "rejected" for name in args.reject})
     constants = modpoll_wot.identity_constants(payload)
-    unknown = sorted(set(judged) - set(fingerprints))
-    if unknown:
-        raise ValueError(f"No readable point named {', '.join(unknown)}")
     points = []
-    for name, fingerprint in fingerprints.items():
+    for name in args.report_points:
+        fingerprint = fingerprints[name]
         poller = pollers.get(name)
         point = {"property": name, "fingerprint": fingerprint}
         if poller is None:
@@ -348,23 +477,23 @@ def load_report(target):
     return report
 
 
-def is_full_read(report):
-    """Every point read successfully; the receiving service decides coverage again from the model."""
+def all_read(report):
+    """Every point of the report was read; the receiving service judges its coverage."""
     return all(point["read"] == "ok" for point in report["points"])
 
 
 def refusal(report):
-    """Why this report cannot be uploaded, or None: ModioHub accepts only schema 5 full reads that match."""
+    """Why this report cannot be uploaded, or None: it needs schema 5, every point read and matching."""
     if report["reportVersion"] != modpoll_wot.REPORT_VERSION:
         return (
             f"This report was written by an older modpoll (report version {report['reportVersion']}). "
             "Update modpoll and read the device again."
         )
-    if not is_full_read(report):
+    if not all_read(report):
         ok = sum(point["read"] == "ok" for point in report["points"])
         return (
-            f"Not a full read: {ok} of {len(report['points'])} points were read. "
-            "Only a full read can be uploaded."
+            f"Only {ok} of {len(report['points'])} points in the report were read. "
+            "A report can be uploaded only when every one of them was read."
         )
     mismatched = [
         p["property"] for p in report["points"] if p.get("identity") == "mismatch"
@@ -383,6 +512,17 @@ def _span(poller):
         f"{poller.start_address}-{last}" if last > poller.start_address else str(last)
     )
     return f"{TABLES[poller.fc]} {addresses}"
+
+
+def _numbers(values):
+    """Sorted numbers with runs shortened: "2, 5, 7-8"."""
+    runs = []
+    for value in values:
+        if runs and value == runs[-1][1] + 1:
+            runs[-1][1] = value
+        else:
+            runs.append([value, value])
+    return ", ".join(str(a) if a == b else f"{a}-{b}" for a, b in runs)
 
 
 def failure_lines(handler):
@@ -412,13 +552,35 @@ def failure_lines(handler):
                 lines.extend(
                     f"Point {point.name} (group {index}): the answer could not be decoded as {point.dtype}."
                     for point in poller.readablePoints
-                    if not point.valid_this_poll
+                    if point.name in poller.chosen and not point.valid_this_poll
                 )
         if skipped:
-            first, last = skipped[0], skipped[-1]
-            groups = f"Group {first}" if first == last else f"Groups {first}-{last}"
-            lines.append(f"{groups} of {total}: not tried.")
+            word = "Group" if len(skipped) == 1 else "Groups"
+            lines.append(f"{word} {_numbers(skipped)} of {total}: not tried.")
     return lines
+
+
+def channel_lines(handler, report):
+    """For each group of numbered readings, which numbers were read and which were not."""
+    read = {point["property"] for point in report["points"] if point["read"] == "ok"}
+    lines = []
+    for group, members in _groups(
+        modpoll_wot.reading_tags(handler.model_bytes)
+    ).items():
+        done = sorted(channel for channel, name in members if name in read)
+        rest = sorted(channel for channel, name in members if name not in read)
+        line = f"{group}: {_numbers(done) or 'none'} read"
+        lines.append(line + (f"; {_numbers(rest)} not verified." if rest else "."))
+    return lines
+
+
+def coverage_line(handler, report):
+    """How much of the model the report lists, or None when it lists every readable point."""
+    readable = len(modpoll_wot.point_fingerprints(handler.model_bytes))
+    listed = len(report["points"])
+    if listed == readable:
+        return None
+    return f"The report lists {listed} of the {readable} readable points of the Thing Model."
 
 
 def identity_lines(handler, report):
@@ -460,5 +622,5 @@ def summary(report):
     ok = sum(point["read"] == "ok" for point in report["points"])
     total = len(report["points"])
     if ok == total:
-        return f"Full read: all {total} points read."
-    return f"Not a full read: {ok} of {total} points read."
+        return f"All {total} points in the report were read."
+    return f"{ok} of {total} points in the report were read."

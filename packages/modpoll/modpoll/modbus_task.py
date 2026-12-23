@@ -179,6 +179,8 @@ class Device:
         self.devid = device_id
         self.pollerList: List[Poller] = []
         self.points: dict = {}
+        # The names the console table shows; None shows every point.
+        self.shown: Optional[set] = None
         self.errorCount = 0
         self.pollCount = 0
         self.pollSuccess = False
@@ -203,6 +205,8 @@ class Poller:
         self.endian = endian.lower()
         self.readablePoints: List[Point] = []
         self.disabled = False
+        # The points that decide the result of a read, when only some do (--report).
+        self.chosen: Optional[set] = None
         self.failcounter = 0
         # Why the last read of this group failed: ("exception", code) or ("no-response", None).
         self.failure: Optional[Tuple[str, Optional[int]]] = None
@@ -339,6 +343,12 @@ class Poller:
                             point.update_value(None, valid=False)
                             decode_success = False
                             self._log_decode_failure(point, exc)
+                if self.chosen is not None:
+                    decode_success = all(
+                        point.valid_this_poll
+                        for point in self.readablePoints
+                        if point.name in self.chosen
+                    )
                 self.update_statistics(decode_success)
                 return decode_success
         except ModbusException:
@@ -820,6 +830,8 @@ class ModbusHandler:
             table.align["Value"] = "r"
             table.align["Unit"] = "l"
             for point in dev.points.values():
+                if dev.shown is not None and point.name not in dev.shown:
+                    continue
                 value = self.render_point(point) if point.valid_this_poll else None
                 table.add_row(
                     [
@@ -908,7 +920,7 @@ def setup_modbus_handlers(args, mqtt_handler: Optional[MqttHandler] = None):
                 timeout=args.timeout,
                 interval=args.interval,
                 daemon=args.daemon,
-                once=bool(args.once or getattr(args, "full_read", False)),
+                once=bool(args.once or getattr(args, "verify", False)),
                 mqtt_publish_topic_pattern=args.mqtt_publish_topic_pattern,
                 mqtt_diagnostics_topic_pattern=args.mqtt_diagnostics_topic_pattern,
                 mqtt_single_publish=args.mqtt_single,
@@ -921,9 +933,9 @@ def setup_modbus_handlers(args, mqtt_handler: Optional[MqttHandler] = None):
                 model_bytes=models.get(config_file),
             )
             if current_handler.load_config():
-                if getattr(args, "full_read", False) and current_handler.model is None:
+                if getattr(args, "verify", False) and current_handler.model is None:
                     raise ValueError(
-                        "A full read verifies a Thing Model; "
+                        "A report verifies a Thing Model; "
                         "CSV configurations cannot produce a report"
                     )
                 effective_args = copy.copy(args)
@@ -967,7 +979,7 @@ def _valid_write_address(address) -> bool:
 
 def _read_options(args):
     """A one-shot read (--once, --report) asks each group once; continuous polling retries once."""
-    one_shot = getattr(args, "full_read", False) or getattr(args, "once", False)
+    one_shot = getattr(args, "verify", False) or getattr(args, "once", False)
     return {"retries": 0 if one_shot else 1}
 
 

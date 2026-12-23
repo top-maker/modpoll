@@ -83,7 +83,7 @@ def test_modsim_puts_the_independently_encoded_registers_on_the_wire(tmp_path):
 
 
 @pytest.mark.parametrize("transport", TRANSPORTS)
-def test_a_full_read_report_matches_its_model(tmp_path, transport):
+def test_a_report_matches_its_model(tmp_path, transport):
     report_path = tmp_path / "report.json"
     with simulator(tmp_path, transport) as address:
         result = run_modpoll(

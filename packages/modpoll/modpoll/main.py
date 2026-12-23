@@ -135,7 +135,7 @@ def _ask(prompt):
     return input(prompt).strip().lower()
 
 
-def _finish_full_read(args, handler):
+def _finish_report(args, handler):
     """Report the verification read, save the report, and upload it when asked.
 
     Failures are listed as the device answered them; a report with any, or
@@ -150,10 +150,15 @@ def _finish_full_read(args, handler):
         logger.error("%s", exc)
         logger.debug("Report error details", exc_info=True)
         return False
-    lines = verification.failure_lines(handler) + verification.identity_lines(
-        handler, report
-    )
-    print("\n" + "\n".join([*lines, verification.summary(report)]), flush=True)
+    lines = [
+        *verification.failure_lines(handler),
+        *verification.identity_lines(handler, report),
+        *verification.channel_lines(handler, report),
+        verification.summary(report),
+        verification.coverage_line(handler, report),
+        verification.NOT_PROVEN,
+    ]
+    print("\n" + "\n".join(filter(None, lines)), flush=True)
     refused = verification.refusal(report)
     if refused is None and sys.stdin.isatty() and not args.yes:
         verdict = _ask(
@@ -197,8 +202,8 @@ def _finish_full_read(args, handler):
     if refused is not None:
         print(
             (
-                "Only a full read can be uploaded."
-                if not verification.is_full_read(report)
+                "A report can be uploaded only when every one of its points was read."
+                if not verification.all_read(report)
                 else "The device may be a different product, so the report cannot be uploaded."
             ),
             flush=True,
@@ -267,6 +272,7 @@ def _upload_saved(args):
         logger.error("%s", exc)
         logger.debug("Report load details", exc_info=True)
         return False
+    print(verification.NOT_PROVEN, flush=True)
     return _upload(args, report)
 
 
@@ -377,7 +383,7 @@ def _upload(args, report, *, confirm=True):
         logger.error("%s", exc)
         return False
     print(
-        "Uploaded. Thank you: every point you read counts toward the hardware "
+        "Uploaded. Thank you: the points you read count toward the hardware "
         "verification on ModioHub.",
         flush=True,
     )
@@ -484,6 +490,8 @@ def app(name="modpoll"):
         try:
             verification.resolve_models(args)
             modbus_handlers = setup_modbus_handlers(args, mqtt_handler)
+            if args.verify and modbus_handlers:
+                verification.restrict_read(modbus_handlers[0], args, sys.argv[1:])
         except (ValueError, AcquisitionError) as exc:
             # A mistake in the command line or model is reported, not a stack.
             logger.error("%s", exc)
@@ -545,9 +553,9 @@ def app(name="modpoll"):
                         timestamp=now if args.timestamp else None,
                     )
                     cycle_success = export_success and cycle_success
-                if args.full_read and not on_threading_event():
+                if args.verify and not on_threading_event():
                     cycle_success = (
-                        _finish_full_read(args, modbus_handlers[0]) and cycle_success
+                        _finish_report(args, modbus_handlers[0]) and cycle_success
                     )
             if args.diagnostics_rate > 0 and (
                 last_diag is None or monotonic_now >= last_diag + args.diagnostics_rate

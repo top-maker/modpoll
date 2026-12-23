@@ -300,7 +300,7 @@ def test_a_download_that_does_not_match_or_leaves_the_server_is_refused(monkeypa
     assert all(url.startswith(SERVER) for url, _ in seen)
 
 
-def test_full_read_of_a_workspace_model_names_the_workspace_as_its_source(
+def test_a_report_of_a_workspace_model_names_the_workspace_as_its_source(
     monkeypatch, tmp_path
 ):
     payload = json.dumps(three_group_model()).encode()
