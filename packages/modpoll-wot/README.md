@@ -13,3 +13,7 @@ Import from `modpoll_wot` only; its submodules are not a public interface.
 
 **Documentation:** <https://top-maker.github.io/modpoll/v2/> ([profile](profile.md),
 [contract](CONTRACT.md)). For development, see [CONTRIBUTING.md](CONTRIBUTING.md).
+
+[Trial Thing Models](https://github.com/top-maker/modpoll/tree/v2/packages/modpoll-wot/tests/fixtures/trial) of a solar
+inverter, a frequency converter and a temperature controller test the format outside electricity meters and I/O
+modules. They are test data, not catalog products; `left-out.json` next to them lists what the format cannot express yet.

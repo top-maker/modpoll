@@ -1,0 +1,304 @@
+{
+  "@context": [
+    "https://www.w3.org/2022/wot/td/v1.1",
+    {
+      "modpoll": "https://w3id.org/modpoll/vocab#",
+      "modv": "https://www.w3.org/2019/wot/modbus",
+      "xsd": "http://www.w3.org/2001/XMLSchema#"
+    }
+  ],
+  "@type": "tm:ThingModel",
+  "title": "Omron E5CC-RX2ASM-002 (trial)",
+  "description": "Trial Thing Model written from the manufacturer's documents. Test data, not a catalog product.",
+  "modpoll:version": "1.0",
+  "modpoll:info": {
+    "source": {
+      "document": "H175, E5_C Digital Temperature Controllers Communications Manual",
+      "edition": "H175-E1-17",
+      "sha256": "adf4306875660738191dfac3003274107b30256f6edc5d01f3e81c456ff1f1b0",
+      "pages": "Page numbers count the pages of the PDF file.",
+      "addressing": "Four-byte mode addresses, sent as written (page 87); each value takes two registers (page 85).",
+      "readFunction": "03, read variable (page 84)",
+      "wordOrder": "high word first (page 87)",
+      "model": "Relay output, 2 auxiliary outputs, 100-240 VAC, RS-485, one heater burnout alarm (H174 page 32).",
+      "otherDocuments": [
+        {
+          "document": "H174, E5_C Digital Temperature Controllers User's Manual",
+          "edition": "H174-E1-18",
+          "sha256": "3493de5896053c920c321a61d7bd4c8e1297f92cd5314461d109c1db9c7640c4"
+        }
+      ]
+    },
+    "status": {
+      "page": 96,
+      "address": "0x0002",
+      "note": "Bits on page 77; page 111 applies them to Modbus."
+    },
+    "heater_current_1": {
+      "page": 96,
+      "address": "0x0006"
+    },
+    "mv_heating": {
+      "page": 96,
+      "address": "0x0008"
+    },
+    "mv_cooling": {
+      "page": 96,
+      "address": "0x000A",
+      "note": "Used in heating and cooling control."
+    },
+    "multi_sp_number": {
+      "page": 96,
+      "address": "0x0408"
+    },
+    "status_2": {
+      "page": 96,
+      "address": "0x0410",
+      "note": "Bits on page 78; page 111 applies them to Modbus."
+    },
+    "decimal_point": {
+      "page": 96,
+      "address": "0x0420"
+    },
+    "leakage_current_1": {
+      "page": 98,
+      "address": "0x0738",
+      "note": "Range and display overflow: H174 page 283."
+    },
+    "input_type": {
+      "page": 101,
+      "address": "0x0C00",
+      "access": "A setting the controller lets a host write. The trial declares read access only, on purpose: it writes nothing."
+    },
+    "temperature_unit": {
+      "page": 101,
+      "address": "0x0C02",
+      "note": "0 °C, 1 °F",
+      "access": "A setting the controller lets a host write. The trial declares read access only, on purpose: it writes nothing."
+    }
+  },
+  "properties": {
+    "status": {
+      "type": "integer",
+      "readOnly": true,
+      "forms": [
+        {
+          "op": [
+            "readproperty"
+          ],
+          "contentType": "application/octet-stream",
+          "modv:entity": "HoldingRegister",
+          "modv:address": 2,
+          "modv:quantity": 2,
+          "modv:type": "xsd:unsignedInt"
+        }
+      ]
+    },
+    "heater_current_1": {
+      "type": "number",
+      "readOnly": true,
+      "unit": "A",
+      "forms": [
+        {
+          "op": [
+            "readproperty"
+          ],
+          "contentType": "application/octet-stream",
+          "modv:entity": "HoldingRegister",
+          "modv:address": 6,
+          "modv:quantity": 2,
+          "modv:type": "xsd:int",
+          "modpoll:multiplier": "0.1"
+        }
+      ]
+    },
+    "mv_heating": {
+      "type": "number",
+      "readOnly": true,
+      "unit": "%",
+      "forms": [
+        {
+          "op": [
+            "readproperty"
+          ],
+          "contentType": "application/octet-stream",
+          "modv:entity": "HoldingRegister",
+          "modv:address": 8,
+          "modv:quantity": 2,
+          "modv:type": "xsd:int",
+          "modpoll:multiplier": "0.1"
+        }
+      ]
+    },
+    "mv_cooling": {
+      "type": "number",
+      "readOnly": true,
+      "unit": "%",
+      "forms": [
+        {
+          "op": [
+            "readproperty"
+          ],
+          "contentType": "application/octet-stream",
+          "modv:entity": "HoldingRegister",
+          "modv:address": 10,
+          "modv:quantity": 2,
+          "modv:type": "xsd:int",
+          "modpoll:multiplier": "0.1"
+        }
+      ]
+    },
+    "multi_sp_number": {
+      "type": "integer",
+      "readOnly": true,
+      "forms": [
+        {
+          "op": [
+            "readproperty"
+          ],
+          "contentType": "application/octet-stream",
+          "modv:entity": "HoldingRegister",
+          "modv:address": 1032,
+          "modv:quantity": 2,
+          "modv:type": "xsd:int"
+        }
+      ]
+    },
+    "status_2": {
+      "type": "integer",
+      "readOnly": true,
+      "forms": [
+        {
+          "op": [
+            "readproperty"
+          ],
+          "contentType": "application/octet-stream",
+          "modv:entity": "HoldingRegister",
+          "modv:address": 1040,
+          "modv:quantity": 2,
+          "modv:type": "xsd:unsignedInt"
+        }
+      ]
+    },
+    "decimal_point": {
+      "type": "integer",
+      "readOnly": true,
+      "forms": [
+        {
+          "op": [
+            "readproperty"
+          ],
+          "contentType": "application/octet-stream",
+          "modv:entity": "HoldingRegister",
+          "modv:address": 1056,
+          "modv:quantity": 2,
+          "modv:type": "xsd:int"
+        }
+      ]
+    },
+    "leakage_current_1": {
+      "type": "number",
+      "readOnly": true,
+      "unit": "A",
+      "forms": [
+        {
+          "op": [
+            "readproperty"
+          ],
+          "contentType": "application/octet-stream",
+          "modv:entity": "HoldingRegister",
+          "modv:address": 1848,
+          "modv:quantity": 2,
+          "modv:type": "xsd:int",
+          "modpoll:multiplier": "0.1"
+        }
+      ]
+    },
+    "input_type": {
+      "type": "integer",
+      "readOnly": true,
+      "forms": [
+        {
+          "op": [
+            "readproperty"
+          ],
+          "contentType": "application/octet-stream",
+          "modv:entity": "HoldingRegister",
+          "modv:address": 3072,
+          "modv:quantity": 2,
+          "modv:type": "xsd:int"
+        }
+      ]
+    },
+    "temperature_unit": {
+      "type": "integer",
+      "readOnly": true,
+      "forms": [
+        {
+          "op": [
+            "readproperty"
+          ],
+          "contentType": "application/octet-stream",
+          "modv:entity": "HoldingRegister",
+          "modv:address": 3074,
+          "modv:quantity": 2,
+          "modv:type": "xsd:int"
+        }
+      ]
+    }
+  },
+  "modpoll:acquisition": [
+    {
+      "modv:entity": "HoldingRegister",
+      "modv:address": 2,
+      "modv:quantity": 10,
+      "modpoll:members": [
+        "status",
+        "heater_current_1",
+        "mv_heating",
+        "mv_cooling"
+      ]
+    },
+    {
+      "modv:entity": "HoldingRegister",
+      "modv:address": 1032,
+      "modv:quantity": 2,
+      "modpoll:members": [
+        "multi_sp_number"
+      ]
+    },
+    {
+      "modv:entity": "HoldingRegister",
+      "modv:address": 1040,
+      "modv:quantity": 2,
+      "modpoll:members": [
+        "status_2"
+      ]
+    },
+    {
+      "modv:entity": "HoldingRegister",
+      "modv:address": 1056,
+      "modv:quantity": 2,
+      "modpoll:members": [
+        "decimal_point"
+      ]
+    },
+    {
+      "modv:entity": "HoldingRegister",
+      "modv:address": 1848,
+      "modv:quantity": 2,
+      "modpoll:members": [
+        "leakage_current_1"
+      ]
+    },
+    {
+      "modv:entity": "HoldingRegister",
+      "modv:address": 3072,
+      "modv:quantity": 4,
+      "modpoll:members": [
+        "input_type",
+        "temperature_unit"
+      ]
+    }
+  ]
+}

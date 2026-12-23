@@ -1,0 +1,306 @@
+{
+  "rules": [
+    "leftOut: a common operating value that is not in the model, because the format would read a wrong number. field is the reserved field it needs.",
+    "partial: a point that is in the model and reads correctly whenever the device has a value. When it has none, the documented raw value reads as a number until the reserved field exists.",
+    "unclear: something the documents do not settle. Nothing is guessed.",
+    "A documented default of a setting that a user may change is assumed, and the assumption is stated with the point."
+  ],
+  "models": {
+    "sungrow-sh10rt.tm.json": {
+      "leftOut": [],
+      "partial": [
+        {
+          "points": [
+            "device_type_code",
+            "nominal_output_power",
+            "output_type",
+            "daily_output_energy",
+            "mppt_1_voltage",
+            "mppt_1_current",
+            "mppt_2_voltage",
+            "mppt_2_current",
+            "grid_voltage_a",
+            "grid_voltage_b",
+            "grid_voltage_c",
+            "grid_frequency",
+            "battery_capacity",
+            "backup_voltage_a",
+            "backup_voltage_b",
+            "backup_voltage_c",
+            "backup_frequency",
+            "running_state",
+            "power_flow_status",
+            "daily_pv_generation",
+            "daily_export_energy_from_pv",
+            "daily_battery_charge_from_pv",
+            "daily_direct_consumption",
+            "battery_voltage",
+            "battery_soc",
+            "battery_soh",
+            "daily_battery_discharge_energy",
+            "daily_self_consumption",
+            "daily_import_energy",
+            "daily_charge_energy",
+            "daily_export_energy"
+          ],
+          "field": "modpoll:invalidValues",
+          "rawValues": [
+            "ffff"
+          ],
+          "page": 5
+        },
+        {
+          "points": [
+            "inside_temperature",
+            "power_factor",
+            "battery_current",
+            "backup_current_a",
+            "backup_current_b",
+            "backup_current_c",
+            "backup_power_a",
+            "backup_power_b",
+            "backup_power_c",
+            "battery_temperature",
+            "phase_current_a",
+            "phase_current_b",
+            "phase_current_c"
+          ],
+          "field": "modpoll:invalidValues",
+          "rawValues": [
+            "7fff"
+          ],
+          "page": 5
+        },
+        {
+          "points": [
+            "total_output_energy",
+            "total_dc_power",
+            "total_pv_generation",
+            "total_export_energy_from_pv",
+            "total_battery_charge_from_pv",
+            "total_direct_consumption",
+            "total_battery_discharge_energy",
+            "total_import_energy",
+            "total_charge_energy",
+            "total_export_energy",
+            "inverter_alarm",
+            "grid_side_fault",
+            "system_fault_1",
+            "system_fault_2",
+            "dc_side_fault",
+            "permanent_fault",
+            "bdc_side_fault",
+            "bdc_side_permanent_fault",
+            "battery_fault",
+            "battery_alarm"
+          ],
+          "field": "modpoll:invalidValues",
+          "rawValues": [
+            "ffffffff"
+          ],
+          "page": 5
+        },
+        {
+          "points": [
+            "reactive_power",
+            "battery_power",
+            "meter_active_power",
+            "meter_active_power_a",
+            "meter_active_power_b",
+            "meter_active_power_c",
+            "total_backup_power",
+            "load_power",
+            "export_power",
+            "total_active_power"
+          ],
+          "field": "modpoll:invalidValues",
+          "rawValues": [
+            "ffff7fff"
+          ],
+          "page": 5
+        }
+      ],
+      "unclear": [
+        {
+          "points": [
+            "battery_power",
+            "battery_current"
+          ],
+          "page": 7,
+          "reason": "Signed, but the manual does not say which sign is charging (battery_current is on page 8)."
+        },
+        {
+          "points": [
+            "export_power"
+          ],
+          "page": 9,
+          "reason": "Signed, but the manual does not say what a negative value means."
+        }
+      ]
+    },
+    "schneider-atv320.tm.json": {
+      "leftOut": [
+        {
+          "point": "energy_consumption",
+          "field": "modpoll:multiplierRegister",
+          "reason": "A code in another register chooses the unit of the raw value. The factor gives the value in the fixed unit.",
+          "address": 3230,
+          "unit": "kWh",
+          "unitRegister": {
+            "code": "UNT (sheet Parameters, row 1071)",
+            "address": 3234,
+            "bits": "0-1"
+          },
+          "codes": {
+            "0": {
+              "rawUnit": "Wh",
+              "factor": "0.001"
+            },
+            "1": {
+              "rawUnit": "kWh",
+              "factor": "1"
+            },
+            "2": {
+              "rawUnit": "MWh",
+              "factor": "1000"
+            }
+          },
+          "source": "APH: sheet Parameters, row 758; sheet Registers, rows 671-672; NVE41295 page 66"
+        },
+        {
+          "point": "motor_run_time",
+          "field": "modpoll:multiplierRegister",
+          "reason": "A code in another register chooses the unit of the raw value. The factor gives the value in the fixed unit.",
+          "address": 3231,
+          "unit": "s",
+          "unitRegister": {
+            "code": "UNT (sheet Parameters, row 1071)",
+            "address": 3234,
+            "bits": "4-5"
+          },
+          "codes": {
+            "0": {
+              "rawUnit": "s",
+              "factor": "1"
+            },
+            "1": {
+              "rawUnit": "min",
+              "factor": "60"
+            },
+            "2": {
+              "rawUnit": "h",
+              "factor": "3600"
+            }
+          },
+          "source": "RTH: sheet Parameters, row 37; sheet Registers, row 674; NVE41295 pages 66-67"
+        },
+        {
+          "point": "power_on_time",
+          "field": "modpoll:multiplierRegister",
+          "reason": "A code in another register chooses the unit of the raw value. The factor gives the value in the fixed unit.",
+          "address": 3233,
+          "unit": "s",
+          "unitRegister": {
+            "code": "UNT (sheet Parameters, row 1071)",
+            "address": 3234,
+            "bits": "2-3"
+          },
+          "codes": {
+            "0": {
+              "rawUnit": "s",
+              "factor": "1"
+            },
+            "1": {
+              "rawUnit": "min",
+              "factor": "60"
+            },
+            "2": {
+              "rawUnit": "h",
+              "factor": "3600"
+            }
+          },
+          "source": "PTH: sheet Parameters, row 38; sheet Registers, row 673; NVE41295 page 67"
+        }
+      ],
+      "partial": [],
+      "unclear": [
+        {
+          "points": [
+            "frequency_reference_before_ramp",
+            "frequency_reference_after_ramp"
+          ],
+          "source": "sheet Registers, rows 13-15",
+          "reason": "CMI bit 9 names LFr and rFr only; it is not said whether FRH and FRO change with it."
+        }
+      ]
+    },
+    "omron-e5cc-rx2asm-002.tm.json": {
+      "leftOut": [
+        {
+          "point": "process_value",
+          "field": "modpoll:multiplierRegister",
+          "reason": "The raw value has no decimal point. The factor is 10^-n, with n (0 to 3) in Decimal Point Monitor at 0x0420. The unit is °C or °F by Temperature Unit; the default is °C (H174 page 157).",
+          "address": "0x0000",
+          "page": 96
+        },
+        {
+          "point": "internal_set_point",
+          "field": "modpoll:multiplierRegister",
+          "reason": "The raw value has no decimal point. The factor is 10^-n, with n (0 to 3) in Decimal Point Monitor at 0x0420. The unit is °C or °F by Temperature Unit; the default is °C (H174 page 157).",
+          "address": "0x0004",
+          "page": 96
+        },
+        {
+          "point": "set_point",
+          "field": "modpoll:multiplierRegister",
+          "reason": "The raw value has no decimal point. The factor is 10^-n, with n (0 to 3) in Decimal Point Monitor at 0x0420. The unit is °C or °F by Temperature Unit; the default is °C (H174 page 157).",
+          "address": "0x0106",
+          "page": 96
+        },
+        {
+          "point": "soak_time_remain",
+          "field": "modpoll:multiplierRegister",
+          "reason": "A code in another register chooses the unit of the raw value. The factor gives the value in the fixed unit.",
+          "address": "0x0750",
+          "unit": "s",
+          "unitRegister": {
+            "code": "Soak Time Unit",
+            "address": "0x134E"
+          },
+          "codes": {
+            "0": {
+              "rawUnit": "min",
+              "factor": "60"
+            },
+            "1": {
+              "rawUnit": "h",
+              "factor": "3600"
+            }
+          },
+          "source": "H175 pages 99 and 109; H174 pages 285 and 356 (the unit of the remaining time follows Soak Time Unit)",
+          "page": 99
+        }
+      ],
+      "partial": [],
+      "unclear": [
+        {
+          "points": [
+            "process_value",
+            "internal_set_point",
+            "set_point"
+          ],
+          "page": 96,
+          "reason": "The manual gives the range of Decimal Point Monitor but does not say which values it applies to, or whether PV Decimal Point Display (H174 page 365) changes the value sent."
+        },
+        {
+          "points": [
+            "heater_current_1",
+            "leakage_current_1"
+          ],
+          "page": 96,
+          "reason": "The display shows FFFF above 55.0 A (H174 pages 282 and 283); H175 does not say what is sent then."
+        }
+      ]
+    }
+  }
+}

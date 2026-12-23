@@ -1,0 +1,577 @@
+{
+  "@context": [
+    "https://www.w3.org/2022/wot/td/v1.1",
+    {
+      "modpoll": "https://w3id.org/modpoll/vocab#",
+      "modv": "https://www.w3.org/2019/wot/modbus",
+      "xsd": "http://www.w3.org/2001/XMLSchema#"
+    }
+  ],
+  "@type": "tm:ThingModel",
+  "title": "Schneider Electric ATV320 (trial)",
+  "description": "Trial Thing Model written from the manufacturer's documents. Test data, not a catalog product.",
+  "modpoll:version": "1.0",
+  "modpoll:info": {
+    "source": {
+      "document": "NVE41316, ATV320 Communication Parameters (spreadsheet)",
+      "edition": "V3.5",
+      "sha256": "6417bc9f0b302ec79b11ac08e12b250e54561b7e048954bcfdc444eb9573f5d0",
+      "addressing": "The logic address is the Modbus address as sent (NVE41308 page 19: W3102 is 0C1E hex).",
+      "readFunction": "03, read holding registers (NVE41308 page 18)",
+      "wordOrder": "All points are single registers, high byte first (NVE41308 page 18).",
+      "otherDocuments": [
+        {
+          "document": "NVE41308, ATV320 Modbus manual",
+          "edition": "04/2016",
+          "sha256": "61df7d2b81086c76ffe0db8b14c37b0f0ab83717ec11af0de9af2e468f471766"
+        },
+        {
+          "document": "NVE41295, ATV320 Programming manual",
+          "edition": "06",
+          "sha256": "f5e9bb48167a2787e3186b37a3878e57777debd814ff280b781ecc9271d6d7d5"
+        }
+      ]
+    },
+    "status_word": {
+      "sheet": "Parameters",
+      "row": 10,
+      "code": "ETA"
+    },
+    "output_frequency": {
+      "sheet": "Parameters",
+      "row": 21,
+      "code": "RFR",
+      "note": "Assumes CMI bit 9 = 0, the 0.1 Hz unit (sheet Registers, rows 13-15; the power-up value is not stated). A fieldbus master can set the bit; the point then reads a wrong value."
+    },
+    "frequency_reference_before_ramp": {
+      "sheet": "Parameters",
+      "row": 28,
+      "code": "FRH"
+    },
+    "motor_current": {
+      "sheet": "Parameters",
+      "row": 23,
+      "code": "LCR"
+    },
+    "motor_torque": {
+      "sheet": "Parameters",
+      "row": 22,
+      "code": "OTR",
+      "note": "100 % is the nominal motor torque."
+    },
+    "extended_status_word": {
+      "sheet": "Parameters",
+      "row": 12,
+      "code": "ETI"
+    },
+    "mains_voltage": {
+      "sheet": "Parameters",
+      "row": 34,
+      "code": "ULN"
+    },
+    "motor_voltage": {
+      "sheet": "Parameters",
+      "row": 24,
+      "code": "UOP"
+    },
+    "drive_thermal_state": {
+      "sheet": "Parameters",
+      "row": 35,
+      "code": "THD"
+    },
+    "motor_power": {
+      "sheet": "Parameters",
+      "row": 25,
+      "code": "OPR",
+      "note": "100 % is the nominal motor power."
+    },
+    "drive_state": {
+      "sheet": "Parameters",
+      "row": 11,
+      "code": "HMIS"
+    },
+    "logic_inputs": {
+      "sheet": "Parameters",
+      "row": 39,
+      "code": "IL1R"
+    },
+    "logic_outputs": {
+      "sheet": "Parameters",
+      "row": 40,
+      "code": "OL1R",
+      "access": "The workbook gives R/W. The trial declares read access only, on purpose: it writes nothing."
+    },
+    "last_fault": {
+      "sheet": "Parameters",
+      "row": 51,
+      "code": "LFT"
+    },
+    "frequency_reference": {
+      "sheet": "Parameters",
+      "row": 6,
+      "code": "LFR",
+      "note": "Assumes CMI bit 9 = 0, the 0.1 Hz unit (sheet Registers, rows 13-15; the power-up value is not stated). A fieldbus master can set the bit; the point then reads a wrong value.",
+      "access": "The workbook gives R/W. The trial declares read access only, on purpose: it writes nothing."
+    },
+    "speed_setpoint": {
+      "sheet": "Parameters",
+      "row": 5,
+      "code": "LFRD",
+      "access": "The workbook gives R/W. The trial declares read access only, on purpose: it writes nothing."
+    },
+    "output_speed": {
+      "sheet": "Parameters",
+      "row": 20,
+      "code": "RFRD"
+    },
+    "cia402_fault_code": {
+      "sheet": "Parameters",
+      "row": 50,
+      "code": "ERRD"
+    },
+    "frequency_reference_after_ramp": {
+      "sheet": "Parameters",
+      "row": 29,
+      "code": "FRO"
+    },
+    "motor_thermal_state": {
+      "sheet": "Parameters",
+      "row": 36,
+      "code": "THR"
+    }
+  },
+  "properties": {
+    "status_word": {
+      "type": "integer",
+      "readOnly": true,
+      "forms": [
+        {
+          "op": [
+            "readproperty"
+          ],
+          "contentType": "application/octet-stream",
+          "modv:entity": "HoldingRegister",
+          "modv:address": 3201,
+          "modv:quantity": 1,
+          "modv:type": "xsd:unsignedShort"
+        }
+      ]
+    },
+    "output_frequency": {
+      "type": "number",
+      "readOnly": true,
+      "unit": "Hz",
+      "forms": [
+        {
+          "op": [
+            "readproperty"
+          ],
+          "contentType": "application/octet-stream",
+          "modv:entity": "HoldingRegister",
+          "modv:address": 3202,
+          "modv:quantity": 1,
+          "modv:type": "xsd:short",
+          "modpoll:multiplier": "0.1"
+        }
+      ]
+    },
+    "frequency_reference_before_ramp": {
+      "type": "number",
+      "readOnly": true,
+      "unit": "Hz",
+      "forms": [
+        {
+          "op": [
+            "readproperty"
+          ],
+          "contentType": "application/octet-stream",
+          "modv:entity": "HoldingRegister",
+          "modv:address": 3203,
+          "modv:quantity": 1,
+          "modv:type": "xsd:short",
+          "modpoll:multiplier": "0.1"
+        }
+      ]
+    },
+    "motor_current": {
+      "type": "number",
+      "readOnly": true,
+      "unit": "A",
+      "forms": [
+        {
+          "op": [
+            "readproperty"
+          ],
+          "contentType": "application/octet-stream",
+          "modv:entity": "HoldingRegister",
+          "modv:address": 3204,
+          "modv:quantity": 1,
+          "modv:type": "xsd:unsignedShort",
+          "modpoll:multiplier": "0.1"
+        }
+      ]
+    },
+    "motor_torque": {
+      "type": "number",
+      "readOnly": true,
+      "unit": "%",
+      "forms": [
+        {
+          "op": [
+            "readproperty"
+          ],
+          "contentType": "application/octet-stream",
+          "modv:entity": "HoldingRegister",
+          "modv:address": 3205,
+          "modv:quantity": 1,
+          "modv:type": "xsd:short",
+          "modpoll:multiplier": "0.1"
+        }
+      ]
+    },
+    "extended_status_word": {
+      "type": "integer",
+      "readOnly": true,
+      "forms": [
+        {
+          "op": [
+            "readproperty"
+          ],
+          "contentType": "application/octet-stream",
+          "modv:entity": "HoldingRegister",
+          "modv:address": 3206,
+          "modv:quantity": 1,
+          "modv:type": "xsd:unsignedShort"
+        }
+      ]
+    },
+    "mains_voltage": {
+      "type": "number",
+      "readOnly": true,
+      "unit": "V",
+      "forms": [
+        {
+          "op": [
+            "readproperty"
+          ],
+          "contentType": "application/octet-stream",
+          "modv:entity": "HoldingRegister",
+          "modv:address": 3207,
+          "modv:quantity": 1,
+          "modv:type": "xsd:unsignedShort",
+          "modpoll:multiplier": "0.1"
+        }
+      ]
+    },
+    "motor_voltage": {
+      "type": "integer",
+      "readOnly": true,
+      "unit": "V",
+      "forms": [
+        {
+          "op": [
+            "readproperty"
+          ],
+          "contentType": "application/octet-stream",
+          "modv:entity": "HoldingRegister",
+          "modv:address": 3208,
+          "modv:quantity": 1,
+          "modv:type": "xsd:unsignedShort"
+        }
+      ]
+    },
+    "drive_thermal_state": {
+      "type": "integer",
+      "readOnly": true,
+      "unit": "%",
+      "forms": [
+        {
+          "op": [
+            "readproperty"
+          ],
+          "contentType": "application/octet-stream",
+          "modv:entity": "HoldingRegister",
+          "modv:address": 3209,
+          "modv:quantity": 1,
+          "modv:type": "xsd:unsignedShort"
+        }
+      ]
+    },
+    "motor_power": {
+      "type": "integer",
+      "readOnly": true,
+      "unit": "%",
+      "forms": [
+        {
+          "op": [
+            "readproperty"
+          ],
+          "contentType": "application/octet-stream",
+          "modv:entity": "HoldingRegister",
+          "modv:address": 3211,
+          "modv:quantity": 1,
+          "modv:type": "xsd:short"
+        }
+      ]
+    },
+    "drive_state": {
+      "type": "integer",
+      "readOnly": true,
+      "forms": [
+        {
+          "op": [
+            "readproperty"
+          ],
+          "contentType": "application/octet-stream",
+          "modv:entity": "HoldingRegister",
+          "modv:address": 3240,
+          "modv:quantity": 1,
+          "modv:type": "xsd:unsignedShort"
+        }
+      ]
+    },
+    "logic_inputs": {
+      "type": "integer",
+      "readOnly": true,
+      "forms": [
+        {
+          "op": [
+            "readproperty"
+          ],
+          "contentType": "application/octet-stream",
+          "modv:entity": "HoldingRegister",
+          "modv:address": 5202,
+          "modv:quantity": 1,
+          "modv:type": "xsd:unsignedShort"
+        }
+      ]
+    },
+    "logic_outputs": {
+      "type": "integer",
+      "readOnly": true,
+      "forms": [
+        {
+          "op": [
+            "readproperty"
+          ],
+          "contentType": "application/octet-stream",
+          "modv:entity": "HoldingRegister",
+          "modv:address": 5212,
+          "modv:quantity": 1,
+          "modv:type": "xsd:unsignedShort"
+        }
+      ]
+    },
+    "last_fault": {
+      "type": "integer",
+      "readOnly": true,
+      "forms": [
+        {
+          "op": [
+            "readproperty"
+          ],
+          "contentType": "application/octet-stream",
+          "modv:entity": "HoldingRegister",
+          "modv:address": 7121,
+          "modv:quantity": 1,
+          "modv:type": "xsd:unsignedShort"
+        }
+      ]
+    },
+    "frequency_reference": {
+      "type": "number",
+      "readOnly": true,
+      "unit": "Hz",
+      "forms": [
+        {
+          "op": [
+            "readproperty"
+          ],
+          "contentType": "application/octet-stream",
+          "modv:entity": "HoldingRegister",
+          "modv:address": 8502,
+          "modv:quantity": 1,
+          "modv:type": "xsd:short",
+          "modpoll:multiplier": "0.1"
+        }
+      ]
+    },
+    "speed_setpoint": {
+      "type": "integer",
+      "readOnly": true,
+      "unit": "rpm",
+      "forms": [
+        {
+          "op": [
+            "readproperty"
+          ],
+          "contentType": "application/octet-stream",
+          "modv:entity": "HoldingRegister",
+          "modv:address": 8602,
+          "modv:quantity": 1,
+          "modv:type": "xsd:short"
+        }
+      ]
+    },
+    "output_speed": {
+      "type": "integer",
+      "readOnly": true,
+      "unit": "rpm",
+      "forms": [
+        {
+          "op": [
+            "readproperty"
+          ],
+          "contentType": "application/octet-stream",
+          "modv:entity": "HoldingRegister",
+          "modv:address": 8604,
+          "modv:quantity": 1,
+          "modv:type": "xsd:short"
+        }
+      ]
+    },
+    "cia402_fault_code": {
+      "type": "integer",
+      "readOnly": true,
+      "forms": [
+        {
+          "op": [
+            "readproperty"
+          ],
+          "contentType": "application/octet-stream",
+          "modv:entity": "HoldingRegister",
+          "modv:address": 8606,
+          "modv:quantity": 1,
+          "modv:type": "xsd:unsignedShort"
+        }
+      ]
+    },
+    "frequency_reference_after_ramp": {
+      "type": "number",
+      "readOnly": true,
+      "unit": "Hz",
+      "forms": [
+        {
+          "op": [
+            "readproperty"
+          ],
+          "contentType": "application/octet-stream",
+          "modv:entity": "HoldingRegister",
+          "modv:address": 9021,
+          "modv:quantity": 1,
+          "modv:type": "xsd:short",
+          "modpoll:multiplier": "0.1"
+        }
+      ]
+    },
+    "motor_thermal_state": {
+      "type": "integer",
+      "readOnly": true,
+      "unit": "%",
+      "forms": [
+        {
+          "op": [
+            "readproperty"
+          ],
+          "contentType": "application/octet-stream",
+          "modv:entity": "HoldingRegister",
+          "modv:address": 9630,
+          "modv:quantity": 1,
+          "modv:type": "xsd:unsignedShort"
+        }
+      ]
+    }
+  },
+  "modpoll:acquisition": [
+    {
+      "modv:entity": "HoldingRegister",
+      "modv:address": 3201,
+      "modv:quantity": 9,
+      "modpoll:members": [
+        "status_word",
+        "output_frequency",
+        "frequency_reference_before_ramp",
+        "motor_current",
+        "motor_torque",
+        "extended_status_word",
+        "mains_voltage",
+        "motor_voltage",
+        "drive_thermal_state"
+      ]
+    },
+    {
+      "modv:entity": "HoldingRegister",
+      "modv:address": 3211,
+      "modv:quantity": 1,
+      "modpoll:members": [
+        "motor_power"
+      ]
+    },
+    {
+      "modv:entity": "HoldingRegister",
+      "modv:address": 3240,
+      "modv:quantity": 1,
+      "modpoll:members": [
+        "drive_state"
+      ]
+    },
+    {
+      "modv:entity": "HoldingRegister",
+      "modv:address": 5202,
+      "modv:quantity": 1,
+      "modpoll:members": [
+        "logic_inputs"
+      ]
+    },
+    {
+      "modv:entity": "HoldingRegister",
+      "modv:address": 5212,
+      "modv:quantity": 1,
+      "modpoll:members": [
+        "logic_outputs"
+      ]
+    },
+    {
+      "modv:entity": "HoldingRegister",
+      "modv:address": 7121,
+      "modv:quantity": 1,
+      "modpoll:members": [
+        "last_fault"
+      ]
+    },
+    {
+      "modv:entity": "HoldingRegister",
+      "modv:address": 8502,
+      "modv:quantity": 1,
+      "modpoll:members": [
+        "frequency_reference"
+      ]
+    },
+    {
+      "modv:entity": "HoldingRegister",
+      "modv:address": 8602,
+      "modv:quantity": 5,
+      "modpoll:members": [
+        "speed_setpoint",
+        "output_speed",
+        "cia402_fault_code"
+      ]
+    },
+    {
+      "modv:entity": "HoldingRegister",
+      "modv:address": 9021,
+      "modv:quantity": 1,
+      "modpoll:members": [
+        "frequency_reference_after_ramp"
+      ]
+    },
+    {
+      "modv:entity": "HoldingRegister",
+      "modv:address": 9630,
+      "modv:quantity": 1,
+      "modpoll:members": [
+        "motor_thermal_state"
+      ]
+    }
+  ]
+}
