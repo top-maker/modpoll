@@ -16,6 +16,7 @@ from pymodbus.simulator import DataType, SimData, SimDevice
 from pymodbus.server import ModbusTcpServer
 
 from .control import ControlOptions, control_interface
+from .faults import serve_devices
 from .manifest import Deployment, Instance, load_deployment
 from .runtime import RuntimeContext
 
@@ -96,6 +97,7 @@ class RuntimeManager:
         if dry_run:
             return plan
         retired = [self.tasks[key] for key in plan["removed"] + plan["replaced"]]
+        replaced = [self.devices[key] for key in plan["removed"] + plan["replaced"]]
         next_devices = {
             key: candidates[key] if key in candidates else self.devices[key]
             for key in desired.instances
@@ -119,6 +121,8 @@ class RuntimeManager:
             key: self.errors[key] for key in plan["kept"] if key in self.errors
         }
         self.deployment = desired
+        for device in replaced:
+            device.faults.replace([])  # Requests must not go on waiting for it.
         await asyncio.gather(*retired, return_exceptions=True)
         LOG.info("Deployment applied: %s", plan)
         return plan
@@ -138,6 +142,7 @@ class RuntimeManager:
         candidate = self.instances[key].build(self.allow_scripts)
         old = self.tasks[key]
         self.context.devices[candidate.unit_id] = candidate
+        self.devices[key].faults.replace([])  # Requests must not go on waiting for it.
         self.devices[key] = candidate
         self.tasks[key] = asyncio.create_task(self.run_device(key, candidate))
         self.errors.pop(key, None)
@@ -218,7 +223,7 @@ async def serve(
             ),
             address=(desired.bind, desired.port),
         )
-        server.context = manager.context
+        serve_devices(server, manager.context)
         control = None
         handlers: set[asyncio.Task] = set()
         loop = asyncio.get_running_loop()

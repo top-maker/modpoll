@@ -28,10 +28,11 @@ modsim --config device.tm.json --port 5020 --data snapshot.json
 See [model-driven simulation](../reference/modsim/model-driven-simulation.md) for the supported profile, codecs,
 constraints and behavior scripts.
 
-## Change values from a test
+## Change values and simulate faults from a test
 
 With `--control 8080`, a test program can read, set and release the points over HTTP while a Modbus client reads
-the device, also the read-only ones. See the [control interface](../reference/modsim/control-interface.md).
+the device, also the read-only ones. It can also make the device answer late, answer with an exception code, give no
+answer or close the connection. See the [control interface](../reference/modsim/control-interface.md).
 
 ## Modbus RTU
 

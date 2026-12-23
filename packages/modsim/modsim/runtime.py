@@ -13,6 +13,7 @@ from pymodbus.constants import ExcCodes
 
 from .wot import FUNCTIONS
 from .codec import Codec
+from .faults import Faults
 
 _LOG = logging.getLogger(__name__)
 
@@ -69,6 +70,7 @@ class Device:
         self.elapsed = 0.0
         self.forced: dict[str, Layer] = {}
         self.overlay: Layer = {}
+        self.faults = Faults()
         # Previous raw values of cells changed by the write in progress, so a
         # rejected write restores only what it touched.
         self.journal: dict[tuple[str, int], Any] | None = None

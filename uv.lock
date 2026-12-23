@@ -1233,6 +1233,7 @@ dependencies = [
 dev = [
     { name = "deptry", marker = "python_full_version < '3.15'" },
     { name = "mypy", marker = "python_full_version < '3.15'" },
+    { name = "pymodbustcp", marker = "python_full_version < '3.15'" },
     { name = "pytest", marker = "python_full_version < '3.15'" },
     { name = "ruff", marker = "python_full_version < '3.15'" },
     { name = "tomli", marker = "python_full_version < '3.11'" },
@@ -1252,6 +1253,7 @@ requires-dist = [
 dev = [
     { name = "deptry", specifier = ">=0.16.1,<0.17.0" },
     { name = "mypy", specifier = ">=1.10.1,<2.0.0" },
+    { name = "pymodbustcp", specifier = ">=0.3,<0.4" },
     { name = "pytest", specifier = ">=8.2.2,<9.0.0" },
     { name = "ruff", specifier = ">=0.14,<0.15" },
     { name = "tomli", marker = "python_full_version < '3.11'", specifier = ">=2,<3" },
@@ -1415,6 +1417,15 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/65/ca/2552fdc467e87a04654af2b6cd994a29653cf767e371792810e15f4715f6/pymodbus-3.16.1.tar.gz", hash = "sha256:19e571826dff37860afc31c845c1fd2fb72acffca02a233506b32d94fa022c33", size = 168950, upload-time = "2026-10-11T17:38:47.372Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/ee/b4/c6ccb9186b576abbbbffe865544184014fcc0563dfdff00749ca234ca0f8/pymodbus-3.16.1-py3-none-any.whl", hash = "sha256:bb433f7417280bdea1190d95495aa6fb8e1fa8e0d720c436922b270bc378024c", size = 167870, upload-time = "2026-10-11T17:38:45.39Z" },
+]
+
+[[package]]
+name = "pymodbustcp"
+version = "0.3.1"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/ad/1b/6945817cd0ad69b3b63583c3074b46ba3fa679cd14b35e2d98f5f85afe5f/pymodbustcp-0.3.1.tar.gz", hash = "sha256:577ac1cf0ec4b629938606983f0fe97b16748759e5c939a8099c8a659a589a53", size = 32129, upload-time = "2026-09-30T07:40:38.096Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/02/c8/c71fdd48eadc4bbe62ac4fa69cb908b4c42ac8099bdef507b21392eb7241/pymodbustcp-0.3.1-py3-none-any.whl", hash = "sha256:f7679bd3daf8e0642a204c68efa233e180a26f0be8460049e32b19a4aee05cb0", size = 24984, upload-time = "2026-09-30T07:40:36.885Z" },
 ]
 
 [[package]]

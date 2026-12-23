@@ -1,7 +1,7 @@
 # Control interface
 
 With `--control`, a test program can read and set the simulated values over HTTP while a Modbus client uses the
-device. It can also set points that are read-only for Modbus clients. The interface works for `--config`, on TCP and
+device. It can also set points that are read-only for Modbus clients, and simulate [faults](#simulate-faults). The interface works for `--config`, on TCP and
 on a serial port, and for `modsim up`. Without `--control` no such port is open.
 
 ## Start
@@ -37,7 +37,7 @@ The number in the path is the Unit ID.
 
 | Request | Effect | Answer |
 | --- | --- | --- |
-| `GET /devices` | Lists the running devices | `200` with `{"devices": [{"unitId": 1, "title": "Meter", "transport": "tcp"}]}`; the transport is `tcp` or `serial` |
+| `GET /devices` | Lists the running devices | `200` with `{"devices": [{"unitId": 1, "title": "Meter", "transport": "tcp", "faults": []}]}`; the transport is `tcp` or `serial`, and `faults` holds the active [faults](#simulate-faults) |
 | `GET /devices/{unitId}/points` | Reads all points | `200` with an object of property names and current values |
 | `PATCH /devices/{unitId}/points` | Sets the points in the body, an object of property names and values | `204` |
 | `DELETE /devices/{unitId}/points/{name}` | Releases one point | `204` |
@@ -55,6 +55,55 @@ When the answer arrives, the change is complete: the next Modbus request sees it
 - **A released point follows its generator, binding or script again,** also when a client has written it. A point
   without any of these returns to the value it had without the interface: its initial value or the last value a client wrote.
 
+## Simulate faults
+
+A device can answer late, answer with an exception code, give no answer or close the connection:
+
+```bash
+# The next two writes with function code 6 or 16 get exception code 6 (device busy).
+curl -H "$auth" -X PUT -d '{"faults": [{"kind": "exception", "code": 6, "functionCodes": [6, 16], "count": 2}]}' \
+  http://127.0.0.1:8080/devices/1/faults
+
+# Every answer comes 2.5 seconds late, until you remove the fault.
+curl -H "$auth" -X PUT -d '{"faults": [{"kind": "delay", "seconds": 2.5}]}' http://127.0.0.1:8080/devices/1/faults
+curl -H "$auth" -X DELETE http://127.0.0.1:8080/devices/1/faults
+```
+
+| Request | Effect | Answer |
+| --- | --- | --- |
+| `PUT /devices/{unitId}/faults` | Replaces all faults of the device with the list in the body, at most 32 | `204` |
+| `DELETE /devices/{unitId}/faults` | Removes all faults of the device | `204` |
+
+| `kind` | Own field | What the client sees | Is a write performed? |
+| --- | --- | --- | --- |
+| `delay` | `seconds`: above 0, at most 60 | The normal answer, that much later | Yes, after the delay, also when the client has left |
+| `exception` | `code`: 1 to 255 | An answer with this exception code | No |
+| `no-response` | none | No answer; the connection stays open | No |
+| `disconnect` | none | The TCP connection that sent the request closes without an answer | No |
+
+Every kind takes two optional fields:
+
+- `functionCodes`: the function codes the fault applies to, from 1 to 127. Without it, it applies to every request.
+- `count`: the number of requests after which the fault ends, up to 1000000. Without it, the fault stays until you
+  replace or remove it. `GET /devices` shows how many are left.
+
+How faults apply:
+
+- **One fault per request.** When a request arrives, the first fault in the list that matches applies and counts it.
+- **Other devices keep answering normally,** also on a connection that the client shares between devices. Only
+  `disconnect` ends such a connection for all of them; answers still due on it are lost.
+- **Requests keep their order.** On one connection, requests to the same device that arrive during a delay wait until the
+  delayed one is answered. The delay counts from the arrival of each request. Other connections do not wait.
+- **Replacing or removing faults ends the waiting.** Requests that are still delayed are answered at once.
+- **A reset ends the faults,** as does replacing the device with `modsim up`. Stopping modsim does not wait for a delay;
+  a write that is still delayed then is not performed.
+
+On a serial port, `disconnect` is refused; use `no-response`.
+
+**Late answers on Modbus RTU:** RTU answers carry no transaction number. If a client stops waiting and sends its next
+request, it can take the late answer for the answer to that request. A real bus behaves the same way. To avoid it, a
+client can wait longer, or discard what it received before each request.
+
 ## Errors
 
 An error answer has a JSON body with the reason, for example
@@ -62,7 +111,7 @@ An error answer has a JSON body with the reason, for example
 
 | Status | Meaning |
 | --- | --- |
-| `400` | The body is not a JSON object, a property is unknown or given twice, or a value does not fit its point |
+| `400` | The body is not a JSON object, a property is unknown or given twice, a value does not fit its point, or a fault is not valid |
 | `401` | The token is missing or wrong |
 | `404` | No running device has this Unit ID, or the path or the released property does not exist |
 | `405` | The path does not support this method |
