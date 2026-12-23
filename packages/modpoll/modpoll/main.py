@@ -135,13 +135,46 @@ def _ask(prompt):
     return input(prompt).strip().lower()
 
 
+def _ask_points(prompt, listed, taken=()):
+    """The listed points the user names, asked again until every name is one of them."""
+    while True:
+        answer = input(prompt)
+        names = [name.strip() for name in answer.split(",") if name.strip()]
+        wrong = [name for name in names if name not in listed or name in taken]
+        if not wrong:
+            return names
+        print(
+            f"Cannot take {', '.join(wrong)}. Type names from the list, each in one "
+            "answer only, separated by commas, or press Enter for none.",
+            flush=True,
+        )
+
+
+def _ask_values(handler, report):
+    """The names the user found right and wrong among the values read; both empty by default."""
+    values = verification.values_to_judge(handler, report)
+    if not values:
+        return [], []
+    print("\nValues read:", flush=True)
+    for name, value in values.items():
+        print(f"  {name}: {value}", flush=True)
+    print(
+        "Compare them with the device's display, a meter or a known signal.", flush=True
+    )
+    agreed = _ask_points("Points that agreed (names, Enter for none): ", values)
+    wrong = _ask_points(
+        "Points that were wrong (names, Enter for none): ", values, agreed
+    )
+    return agreed, wrong
+
+
 def _finish_report(args, handler):
     """Report the verification read, save the report, and upload it when asked.
 
     Failures are listed as the device answered them; a report with any, or
     with an identity point that does not match, is saved but never uploaded.
-    On a terminal without --yes the save location, the judgment of the values
-    and the upload are asked interactively. The result is whether the report
+    On a terminal without --yes the points whose values agreed or were wrong,
+    the save location and the upload are asked interactively. The result is whether the report
     can be uploaded.
     """
     try:
@@ -159,24 +192,19 @@ def _finish_report(args, handler):
         verification.NOT_PROVEN,
     ]
     print("\n" + "\n".join(filter(None, lines)), flush=True)
-    refused = verification.refusal(report)
-    if refused is None and sys.stdin.isatty() and not args.yes:
-        verdict = _ask(
-            "Do the values in the table above look right? "
-            "[y]es, [n]o, [Enter] not checked: "
-        )
-        if verdict in ("y", "yes", "n", "no"):
-            names = [point["property"] for point in report["points"]]
-            if verdict in ("y", "yes"):
-                args.confirm = names
-            else:
-                args.reject = names
+    if sys.stdin.isatty() and not args.yes:
+        agreed, wrong = _ask_values(handler, report)
+        if agreed or wrong:
+            args.confirm = [*args.confirm, *agreed]
+            args.reject = [*args.reject, *wrong]
             try:
                 report = verification.build_report(handler, args)
             except (ValueError, OSError, AcquisitionError) as exc:
                 logger.error("%s", exc)
                 logger.debug("Report error details", exc_info=True)
                 return False
+    print("\n".join(verification.judgment_lines(report)), flush=True)
+    refused = verification.refusal(report)
     default = f"report-{datetime.now(timezone.utc).date().isoformat()}.json"
     if args.report == "":
         if args.yes:
@@ -196,7 +224,7 @@ def _finish_report(args, handler):
         if args.report != "-":
             print(
                 f"Report written to {args.report}. It has no addresses, Unit IDs, "
-                "serial numbers or values; review it before sharing.",
+                "serial numbers or values read; review it before sharing.",
                 flush=True,
             )
     if refused is not None:
@@ -383,8 +411,7 @@ def _upload(args, report, *, confirm=True):
         logger.error("%s", exc)
         return False
     print(
-        "Uploaded. Thank you: the points you read count toward the hardware "
-        "verification on ModioHub.",
+        "Uploaded. Thank you: ModioHub received the result of each point in the report.",
         flush=True,
     )
     return True

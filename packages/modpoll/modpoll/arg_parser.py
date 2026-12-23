@@ -40,7 +40,10 @@ def get_parser():
         "verification",
         "--report reads chosen points of one Thing Model once, read-only and "
         "without retries, and reports which of them could be read; --upload "
-        "sends a verification report to ModioHub. A report says nothing about "
+        "sends a verification report to ModioHub. A report shows two levels: "
+        "communication verified (every point in it was read and every identity "
+        "point matches) and value confirmed (a point you named, after comparing "
+        "it with the device). A report says nothing about "
         "points it does not list, including the second and later channels of a "
         "group. A wrong address that answers also passes unless you compare the "
         "value, and a report cannot prove that a device was read.",
@@ -57,9 +60,9 @@ def get_parser():
             "numbered channels only the lowest) or, in a model without tags, all "
             "points if there are at most 32; identity points are always added. "
             "See --points. Without FILE the save location, "
-            "your judgment of the values and whether to upload are asked "
-            "interactively. The report lists each point's result and carries "
-            "no address, Unit ID, serial number or value."
+            "the points whose values agreed or were wrong and whether to upload "
+            "are asked interactively. The report lists each point's result and "
+            "carries no address, Unit ID, serial number or value read."
         ),
     )
     verification.add_argument(
@@ -94,7 +97,7 @@ def get_parser():
         action="store_true",
         help=(
             "Answer the report questions without asking: keep the default "
-            "report file and upload it. Needs --report or --upload and an "
+            "report file and upload it. No value is confirmed. Needs --report or --upload and an "
             "existing sign-in (the browser sign-in is interactive)."
         ),
     )
@@ -103,14 +106,18 @@ def get_parser():
         nargs="+",
         default=[],
         metavar="POINT",
-        help="Points whose values you checked and found right ('all' for every point of the report)",
+        help=(
+            "Value confirmed: points of the report whose values you compared with "
+            "the device's display, a meter or a known signal and found right, by "
+            "property name"
+        ),
     )
     verification.add_argument(
         "--reject",
         nargs="+",
         default=[],
         metavar="POINT",
-        help="Points whose values you checked and found wrong, for the report",
+        help="Points of the report whose values you compared and found wrong, by property name",
     )
     parser.add_argument(
         "--param",

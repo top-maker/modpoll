@@ -102,9 +102,9 @@ def write_model(tmp_path, model):
 
 
 def saved_report(model, *, transport="tcp"):
-    """A schema-5 report for a model, as a read on a device would have written it."""
+    """A schema-6 report for a model, as a read on a device would have written it."""
     return {
-        "reportVersion": 5,
+        "reportVersion": 6,
         "model": {
             "sha256": hashlib.sha256(model).hexdigest(),
             "fingerprint": modpoll_wot.model_fingerprint(model),
@@ -208,7 +208,10 @@ def test_report_read_of_a_healthy_device_succeeds_and_exports_a_snapshot(
             "--export",
             str(snapshot),
             "--confirm",
-            "all",
+            "ok1",
+            "ok2",
+            "refused",
+            "silent",
         ],
         FakeClient(refuse=False, ignore=False),
     )
@@ -234,7 +237,7 @@ def test_report_goes_to_standard_output_with_dash(monkeypatch, tmp_path, capsys)
         FakeClient(False, False),
     )
     out = capsys.readouterr().out
-    assert json.loads(out[out.index("{") : out.rindex("}") + 1])["reportVersion"] == 5
+    assert json.loads(out[out.index("{") : out.rindex("}") + 1])["reportVersion"] == 6
 
 
 def test_a_point_that_was_not_read_cannot_be_judged(monkeypatch, tmp_path):
@@ -263,8 +266,15 @@ def test_a_point_that_was_not_read_cannot_be_judged(monkeypatch, tmp_path):
     [
         ([], "One of --config/-f is required"),
         (
-            ["-f", "x.json", "--confirm", "all", "--tcp", "x"],
+            ["-f", "x.json", "--confirm", "ok1", "--tcp", "x"],
             "need --report",
+        ),
+        (
+            [
+                *["-f", "x.json", "--report", "r.json", "--tcp", "x"],
+                *["--confirm", "ok1", "ok2", "--reject", "ok2"],
+            ],
+            "ok2 cannot be both confirmed and rejected",
         ),
         (["-f", "x.json", "--tcp", "x", "--yes"], "--yes needs --report or --upload"),
         (
@@ -306,10 +316,11 @@ def test_a_report_read_asks_each_group_once():
 
 
 def test_bare_report_interactively_saves_and_judges(monkeypatch, tmp_path, capsys):
-    """--report without FILE asks where to save, whether the values look right and whether to upload."""
+    """--report without FILE asks which values agreed or were wrong, where to save and whether to upload."""
     path = write_model(tmp_path, three_group_model())
     monkeypatch.chdir(tmp_path)
-    answers = iter(["y", "", "n"])  # values look right; default name; do not upload
+    # agreed; wrong; default name; do not upload
+    answers = iter(["ok1, refused", "silent", "", "n"])
     monkeypatch.setattr(sys.stdin, "isatty", lambda: True)
     monkeypatch.setattr("builtins.input", lambda prompt: next(answers))
     run_app(
@@ -319,16 +330,25 @@ def test_bare_report_interactively_saves_and_judges(monkeypatch, tmp_path, capsy
     )
     (saved,) = tmp_path.glob("report-*.json")
     report = json.loads(saved.read_text())
-    assert {p["expected"] for p in report["points"]} == {"confirmed"}
+    assert [p["expected"] for p in report["points"]] == [
+        "confirmed",
+        "unchecked",
+        "confirmed",
+        "rejected",
+    ]
     assert "product" not in report
-    assert "Uploaded." not in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert "Uploaded." not in out
+    assert "  ok1: 100\n  ok2: 101\n" in out
+    assert "Value confirmed: ok1, refused." in out
+    assert "Value rejected: silent." in out
 
 
 def test_bare_report_uploads_after_a_yes(monkeypatch, tmp_path, capsys):
     """A yes to the bare --report upload question shows the report and uploads it."""
     path = write_model(tmp_path, three_group_model())
     monkeypatch.chdir(tmp_path)
-    answers = iter(["y", "", "y"])  # values look right; default name; upload
+    answers = iter(["ok1", "", "", "y"])  # agreed; wrong; default name; upload
     monkeypatch.setattr(sys.stdin, "isatty", lambda: True)
     monkeypatch.setattr("builtins.input", lambda prompt: next(answers))
     uploaded = {}
@@ -338,7 +358,7 @@ def test_bare_report_uploads_after_a_yes(monkeypatch, tmp_path, capsys):
         ["-f", str(path), "--tcp", "192.0.2.10", "--report"],
         FakeClient(False, False),
     )
-    assert uploaded["report"]["reportVersion"] == 5
+    assert uploaded["report"]["reportVersion"] == 6
     out = capsys.readouterr().out
     assert "Report to upload:" in out
     assert "Uploaded." in out
@@ -355,7 +375,7 @@ def test_upload_only_sends_a_saved_report_without_a_read(monkeypatch, tmp_path, 
     with pytest.raises(SystemExit) as exit_info:
         run_app(monkeypatch, ["--upload", str(report_path), "--yes"], None)
     assert exit_info.value.code == 0
-    assert uploaded["report"]["reportVersion"] == 5
+    assert uploaded["report"]["reportVersion"] == 6
     assert "Uploaded." in capsys.readouterr().out
 
 
@@ -407,8 +427,12 @@ def test_report_yes_saves_the_default_file_and_uploads(monkeypatch, tmp_path, ca
         FakeClient(False, False),
     )
     (saved,) = tmp_path.glob("report-*.json")
-    assert uploaded["report"]["reportVersion"] == 5
+    assert uploaded["report"]["reportVersion"] == 6
+    # --yes confirms no value.
+    assert {p["expected"] for p in uploaded["report"]["points"]} == {"unchecked"}
     out = capsys.readouterr().out
+    assert "Communication verified: all 4 points in the report were read." in out
+    assert "Value confirmed: no point." in out
     assert f"Report written to {saved.name}" in out
     assert "Uploaded." in out
 
@@ -442,6 +466,73 @@ def test_bare_report_without_a_terminal_names_a_file(monkeypatch, tmp_path, capl
         )
     assert exit_info.value.code == 1
     assert "Add --report FILE" in caplog.text
+
+
+def read_on_a_terminal(monkeypatch, tmp_path, answers, *options, client=None):
+    """A --report FILE run on a terminal; the report and the prompts it asked."""
+    path = write_model(tmp_path, three_group_model())
+    report_path = tmp_path / "report.json"
+    replies, prompts = iter(answers), []
+
+    def answer(prompt):
+        prompts.append(prompt)
+        return next(replies)
+
+    monkeypatch.setattr(sys.stdin, "isatty", lambda: True)
+    monkeypatch.setattr("builtins.input", answer)
+    try:
+        run_app(
+            monkeypatch,
+            ["-f", str(path), "--tcp", "x", "--report", str(report_path), *options],
+            client or FakeClient(False, False),
+        )
+    except SystemExit:
+        pass
+    assert next(replies, None) is None
+    return json.loads(report_path.read_text()), prompts
+
+
+def expected_values(report):
+    return {p["property"]: p["expected"] for p in report["points"]}
+
+
+def test_an_empty_answer_changes_nothing(monkeypatch, tmp_path):
+    report, _ = read_on_a_terminal(
+        monkeypatch, tmp_path, ["", "", "n"], "--confirm", "ok1", "--reject", "ok2"
+    )
+    assert expected_values(report) == {
+        "ok1": "confirmed",
+        "ok2": "rejected",
+        "refused": "unchecked",
+        "silent": "unchecked",
+    }
+
+
+@pytest.mark.parametrize("answer", ["y", "yes", "all", "ok1 ok2", "nope"])
+def test_an_answer_that_names_no_listed_value_is_asked_again(
+    monkeypatch, tmp_path, capsys, answer
+):
+    report, prompts = read_on_a_terminal(monkeypatch, tmp_path, [answer, "", "", "n"])
+    assert set(expected_values(report).values()) == {"unchecked"}
+    assert prompts[0] == prompts[1]
+    assert "Type names from the list" in capsys.readouterr().out
+
+
+def test_a_point_cannot_agree_and_be_wrong(monkeypatch, tmp_path, capsys):
+    report, _ = read_on_a_terminal(monkeypatch, tmp_path, ["ok1", "ok1", "ok2", "n"])
+    assert expected_values(report)["ok1"] == "confirmed"
+    assert expected_values(report)["ok2"] == "rejected"
+    assert "Type names from the list" in capsys.readouterr().out
+
+
+def test_only_values_that_were_read_are_listed(monkeypatch, tmp_path, capsys):
+    report, _ = read_on_a_terminal(
+        monkeypatch, tmp_path, ["refused", "ok1", ""], client=FakeClient()
+    )
+    out = capsys.readouterr().out
+    assert "  ok1: 100\n" in out and "  refused:" not in out
+    assert expected_values(report)["ok1"] == "confirmed"
+    assert expected_values(report)["refused"] == "unchecked"
 
 
 class ShortClient(FakeClient):
@@ -506,17 +597,24 @@ def test_identity_points_are_compared_on_this_computer(
         )
         raise SystemExit(0)
     report = json.loads((tmp_path / "r.json").read_text())
-    assert report["reportVersion"] == 5
+    assert report["reportVersion"] == 6
+    # The constant of the Thing Model, not the value read.
     assert report["points"][0]["identity"] == result
-    assert all("identity" not in point for point in report["points"][1:])
+    assert report["points"][0]["const"] == meter_code
+    assert all(
+        "identity" not in point and "const" not in point
+        for point in report["points"][1:]
+    )
     modpoll_wot.validate_report(report, model=path.read_bytes())
     out = capsys.readouterr().out
     if result == "match":
         assert exit_info.value.code == 0 and uploaded
+        assert "Communication verified: all 4 points" in out
     else:
         assert exit_info.value.code == 1 and not uploaded
         assert "Identity point ok1: read 100, the Thing Model expects 7." in out
         assert "may be a different product" in out
+        assert "communication is not verified" in out
 
 
 @pytest.mark.parametrize(
@@ -530,7 +628,13 @@ def test_identity_points_are_compared_on_this_computer(
             lambda r: r["points"][0].update(identity="mismatch"),
             "does not match the Thing Model",
         ),
-        (lambda r: r.update(reportVersion=4), "older modpoll (report version 4)"),
+        *(
+            (
+                lambda r, version=version: r.update(reportVersion=version),
+                f"older modpoll (report version {version}). Read the device again",
+            )
+            for version in (3, 4, 5)
+        ),
     ],
 )
 def test_a_saved_report_that_cannot_be_uploaded_is_refused_here(
@@ -538,13 +642,11 @@ def test_a_saved_report_that_cannot_be_uploaded_is_refused_here(
 ):
     model = json.dumps(identity_model(100)).encode()
     report = saved_report(model)
-    report["points"][0]["identity"] = "match"
+    report["points"][0].update(identity="match", const=100)
     change(report)
     if report["points"][0]["read"] != "ok":
-        del report["points"][0]["identity"]
+        del report["points"][0]["identity"], report["points"][0]["const"]
         report["points"][0]["expected"] = "unchecked"
-    if report["reportVersion"] == 4:
-        del report["points"][0]["identity"]
     path = tmp_path / "report.json"
     path.write_text(json.dumps(report))
     uploaded = {}

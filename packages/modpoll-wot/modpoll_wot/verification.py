@@ -15,9 +15,8 @@ from .readings import ReadingTag, parse_reading_tags
 
 FINGERPRINT_VERSION = "pf1"
 MODEL_FINGERPRINT_VERSION = "mf1"
-# The newest verification report schema; validate_report also accepts the older ones.
-REPORT_VERSION = 5
-REPORT_VERSIONS = (3, 4, 5)
+# The only verification report schema that validate_report accepts.
+REPORT_VERSION = 6
 IDENTITY_RESULTS = ("match", "mismatch")
 # Form fields that decide which bytes are read and how they become a value.
 OPTIONAL_FIELDS = (
@@ -159,30 +158,32 @@ def model_fingerprint(model) -> str:
 
 
 @lru_cache(maxsize=1)
-def _report_validators():
-    validators = {}
-    for version in REPORT_VERSIONS:
-        schema = json.loads(
-            files("modpoll_wot")
-            .joinpath("schemas", f"verification-report-{version}.json")
-            .read_text(encoding="utf-8")
-        )
-        Draft202012Validator.check_schema(schema)
-        validators[version] = Draft202012Validator(schema)
-    return validators
+def _report_validator():
+    schema = json.loads(
+        files("modpoll_wot")
+        .joinpath("schemas", f"verification-report-{REPORT_VERSION}.json")
+        .read_text(encoding="utf-8")
+    )
+    Draft202012Validator.check_schema(schema)
+    return Draft202012Validator(schema)
 
 
 def validate_report(report, *, model: bytes | None = None):
-    """Validate a verification report (schema 3, 4 or 5), optionally against its exact TM bytes.
+    """Validate a verification report (schema 6), optionally against its exact TM bytes.
 
-    With the model, a schema 5 report must carry ``identity`` exactly for the
-    successfully read points whose DataSchema declares ``const``.
+    With the model, the report must carry ``identity`` and ``const`` exactly for
+    the successfully read points whose DataSchema declares ``const``, and
+    ``const`` must be that constant.
     """
     version = report.get("reportVersion") if isinstance(report, dict) else None
-    validator = _report_validators().get(version)
-    if validator is None:
+    if version != REPORT_VERSION:
+        if isinstance(version, int) and 0 < version < REPORT_VERSION:
+            raise ReportError(
+                f"/reportVersion: report version {version} is no longer accepted; "
+                f"read the device again to write a version {REPORT_VERSION} report"
+            )
         raise ReportError(f"/reportVersion: unsupported report version {version!r}")
-    error = next(validator.iter_errors(report), None)
+    error = next(_report_validator().iter_errors(report), None)
     if error is not None:
         path = "/" + "/".join(
             str(p).replace("~", "~0").replace("/", "~1") for p in error.absolute_path
@@ -211,8 +212,6 @@ def validate_report(report, *, model: bytes | None = None):
             )
         if actual != point["fingerprint"]:
             raise ReportError(f"/points/{index}/fingerprint: does not match the model")
-    if report["reportVersion"] < 5:
-        return
     constants = identity_constants(model)
     for index, point in enumerate(report["points"]):
         declared = point["property"] in constants
@@ -223,4 +222,11 @@ def validate_report(report, *, model: bytes | None = None):
         if declared and point["read"] == "ok" and "identity" not in point:
             raise ReportError(
                 f"/points/{index}: identity is required for a read of a const point"
+            )
+        if (
+            "const" in point
+            and identity_result(constants[point["property"]], point["const"]) != "match"
+        ):
+            raise ReportError(
+                f"/points/{index}/const: is not the const of {point['property']}"
             )
