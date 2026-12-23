@@ -1,0 +1,26 @@
+{
+  "description": "Each entry of values is a raw register value and its result, raw × multiplier + offset. null means that the field is absent. The result for an integer type is the exact decimal. The result for xsd:float and xsd:double is the shortest decimal of the double that double precision arithmetic gives.",
+  "vectors": [
+    {"type": "xsd:unsignedShort", "multiplier": "0.1", "offset": "-100", "values": [["1200", "20"], ["1000", "0"], ["800", "-20"], ["0", "-100"], ["65535", "6453.5"]]},
+    {"type": "xsd:unsignedShort", "multiplier": null, "offset": "-40", "values": [["0", "-40"], ["40", "0"], ["65535", "65495"]]},
+    {"type": "xsd:unsignedShort", "multiplier": "0.1", "offset": "-40", "values": [["0", "-40"], ["3", "-39.7"], ["400", "0"], ["401", "0.1"], ["65535", "6513.5"]]},
+    {"type": "xsd:unsignedShort", "multiplier": "0.1", "offset": null, "values": [["0", "0"], ["2301", "230.1"], ["65535", "6553.5"]]},
+    {"type": "xsd:unsignedShort", "multiplier": "0.1", "offset": "0", "values": [["2301", "230.1"]]},
+    {"type": "xsd:short", "multiplier": "0.01", "offset": "-273.15", "values": [["-32768", "-600.83"], ["-1", "-273.16"], ["0", "-273.15"], ["27315", "0"], ["32767", "54.52"]]},
+    {"type": "xsd:short", "multiplier": "-2", "offset": "5", "values": [["-32768", "65541"], ["0", "5"], ["32767", "-65529"]]},
+    {"type": "xsd:short", "multiplier": "0", "offset": "20", "values": [["-1", "20"], ["0", "20"], ["1", "20"]]},
+    {"type": "xsd:short", "multiplier": "1e-30", "offset": "1e30", "values": [["1", "1000000000000000000000000000000.000000000000000000000000000001"]]},
+    {"type": "xsd:short", "multiplier": "0.001", "offset": "-1.23456789012345", "values": [["1234", "-0.00056789012345"]]},
+    {"type": "xsd:unsignedInt", "multiplier": null, "offset": "-40", "values": [["0", "-40"], ["4294967294", "4294967254"], ["4294967295", "4294967255"]]},
+    {"type": "xsd:unsignedInt", "multiplier": "0.1", "offset": "-100", "values": [["0", "-100"], ["4294967294", "429496629.4"], ["4294967295", "429496629.5"]]},
+    {"type": "xsd:int", "multiplier": null, "offset": "-40", "values": [["-2147483648", "-2147483688"], ["0", "-40"], ["2147483646", "2147483606"], ["2147483647", "2147483607"]]},
+    {"type": "xsd:int", "multiplier": "0.1", "offset": "-100", "values": [["-2147483648", "-214748464.8"], ["0", "-100"], ["2147483646", "214748264.6"], ["2147483647", "214748264.7"]]},
+    {"type": "xsd:unsignedLong", "multiplier": null, "offset": "-40", "values": [["0", "-40"], ["18446744073709551614", "18446744073709551574"], ["18446744073709551615", "18446744073709551575"]]},
+    {"type": "xsd:unsignedLong", "multiplier": "0.1", "offset": "-100", "values": [["0", "-100"], ["18446744073709551614", "1844674407370955061.4"], ["18446744073709551615", "1844674407370955061.5"]]},
+    {"type": "xsd:long", "multiplier": null, "offset": "-40", "values": [["-9223372036854775808", "-9223372036854775848"], ["0", "-40"], ["9223372036854775806", "9223372036854775766"], ["9223372036854775807", "9223372036854775767"]]},
+    {"type": "xsd:long", "multiplier": "0.1", "offset": "-100", "values": [["-9223372036854775808", "-922337203685477680.8"], ["0", "-100"], ["9223372036854775806", "922337203685477480.6"], ["9223372036854775807", "922337203685477480.7"]]},
+    {"type": "xsd:unsignedLong", "multiplier": null, "offset": null, "values": [["9007199254740993", "9007199254740993"], ["18446744073709551615", "18446744073709551615"]]},
+    {"type": "xsd:float", "multiplier": null, "offset": "-40", "values": [["60.5", "20.5"], ["0.10009765625", "-39.89990234375"], ["0.10000000149011612", "-39.899999998509884"]]},
+    {"type": "xsd:double", "multiplier": "0.1", "offset": "-40", "values": [["401", "0.10000000000000142"], ["3", "-39.7"]]}
+  ]
+}

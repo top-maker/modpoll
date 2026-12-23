@@ -3,9 +3,10 @@
 import asyncio
 import json
 from pathlib import Path
+import struct
 
 import pytest
-from modpoll_wot import NAMESPACE, PROFILE_VERSION
+from modpoll_wot import NAMESPACE, PROFILE_VERSION, scaled_value
 
 from pymodbus.constants import ExcCodes
 
@@ -545,3 +546,81 @@ def test_async_hook_is_rejected_when_the_script_loads(tmp_path):
     script.write_text("async def tick(device, elapsed, dt):\n    pass\n")
     with pytest.raises(ValueError, match="must be a synchronous function"):
         instance.load_script(str(script))
+
+
+def offset_mapping(raw, quantity, kind, offset, multiplier=None, **schema):
+    mapping = prop(raw, quantity, kind, **schema)
+    mapping["forms"][0]["modpoll:valueOffset"] = offset
+    if multiplier is not None:
+        mapping["forms"][0]["modpoll:multiplier"] = multiplier
+    return mapping
+
+
+def test_an_offset_is_subtracted_before_the_multiplier(tmp_path):
+    mapping = offset_mapping("unsignedShort", 1, "number", "-100", "0.1")
+    instance = configure_properties(tmp_path, {"value": mapping}, {"value": 20.0})
+    assert instance.cells["holding_register"][0] == 1200
+    assert instance.get("value") == 20
+    with pytest.raises(ValueError, match="offset"):
+        instance.set("value", 20.05)
+    with pytest.raises(ValueError, match="cannot be encoded"):
+        instance.set("value", -100.1)
+
+
+@pytest.mark.parametrize("multiplier, offset", [("0.1", "-100"), (None, "-40")])
+@pytest.mark.parametrize("raw, bits", [("unsignedLong", 64), ("long", 64), ("int", 32)])
+def test_the_values_at_the_limits_of_an_integer_with_an_offset_are_served(
+    tmp_path, multiplier, offset, raw, bits
+):
+    signed = not raw.startswith("unsigned")
+    low = -(1 << (bits - 1)) if signed else 0
+    high = (1 << (bits - signed)) - 1
+    mapping = offset_mapping(raw, bits // 16, "number", offset, multiplier)
+    instance = configure_properties(tmp_path, {"value": mapping})
+    codec = instance.codecs["value"]
+    for limit in (low, high):
+        value = scaled_value(limit, multiplier, offset)
+        served = codec.raw_integer(value)
+        assert low <= served <= high
+        assert scaled_value(served, multiplier, offset) == value
+        assert served == limit or (bits == 64 and multiplier is not None)
+        instance.set("value", value)
+
+
+@pytest.mark.parametrize(
+    "schema, expected",
+    [
+        ({"minimum": 10, "maximum": 20}, 10),
+        ({"minimum": 9.95, "multipleOf": 0.5}, 10),
+        ({"exclusiveMaximum": -99.5}, -100),
+        ({"const": 20}, 20),
+    ],
+)
+def test_constraints_apply_after_the_offset(tmp_path, schema, expected):
+    mapping = offset_mapping("unsignedShort", 1, "number", "-100", "0.1", **schema)
+    instance = configure_properties(tmp_path, {"value": mapping})
+    assert instance.get("value") == expected
+
+
+def test_a_multiple_that_the_offset_never_reaches_is_refused(tmp_path):
+    mapping = offset_mapping("short", 1, "number", "0.5", minimum=1, multipleOf=2)
+    with pytest.raises(ValueError, match="no schema-valid"):
+        configure_properties(tmp_path, {"value": mapping})
+
+
+def test_a_zero_multiplier_with_an_offset_only_represents_the_offset(tmp_path):
+    for raw, quantity in (("short", 1), ("float", 2)):
+        mapping = offset_mapping(raw, quantity, "number", "20", "0", minimum=1)
+        instance = configure_properties(tmp_path, {"value": mapping})
+        assert instance.get("value") == 20
+        with pytest.raises(ValueError, match="only represents the offset 20"):
+            instance.set("value", 2)
+
+
+def test_a_float_register_with_an_offset(tmp_path):
+    mapping = offset_mapping("float", 2, "number", "-40", minimum=5)
+    instance = configure_properties(tmp_path, {"value": mapping})
+    assert instance.get("value") >= 5
+    instance.set("value", 20.5)
+    cells = instance.cells["holding_register"]
+    assert struct.pack(">HH", cells[0], cells[1]) == struct.pack(">f", 60.5)

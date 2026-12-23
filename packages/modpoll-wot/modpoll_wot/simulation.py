@@ -7,11 +7,9 @@ schemas/simulation-data-1.json. A Modpoll `--export` snapshot, which has no
 """
 
 from dataclasses import dataclass
-from fractions import Fraction
 from functools import lru_cache
 from importlib.resources import files
 import json
-import math
 
 from jsonschema import Draft202012Validator
 
@@ -101,28 +99,3 @@ def load_simulation_data(document, *, title=None, properties=None):
         if unknown:
             raise DataError(f"simulation data names unknown properties: {unknown}")
     return SimulationData(data=data, source=source, unread=unread)
-
-
-def scaled_raw(value, multiplier):
-    """Return the raw integer behind an engineering value and its multiplier.
-
-    A value is accepted when it is the raw integer times the multiplier exactly
-    in decimal (230.1 with 0.1), or exactly the float Modpoll computes as
-    float(raw) * float(multiplier) (230.10000000000002 with 0.1). Anything else
-    raises DataError; there is no tolerance threshold.
-    """
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
-        raise DataError(f"expected a number, got {value!r}")
-    if isinstance(value, float) and not math.isfinite(value):
-        raise DataError(f"expected a finite number, got {value!r}")
-    factor = Fraction(str(multiplier))
-    exact = Fraction(str(value))
-    if factor == 0:
-        if exact != 0:
-            raise DataError("a zero multiplier only represents zero")
-        return 0
-    quotient = exact / factor
-    raw = round(quotient)
-    if quotient == raw or float(raw) * float(factor) == value:
-        return raw
-    raise DataError(f"{value!r} is not an integer multiple of {multiplier}")

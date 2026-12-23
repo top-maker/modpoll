@@ -19,7 +19,8 @@ from .validation import ModelValidationError, validate_standard
 from .profile import instantiate, export_td, parse_parameters
 from .readings import ReadingTag
 from .delivery import project_point_table
-from .simulation import DataError, SimulationData, load_simulation_data, scaled_raw
+from .simulation import DataError, SimulationData, load_simulation_data
+from .scaling import exact_raw, exact_value, scaled_raw, scaled_value
 from .session import (
     REFERENCE_PREFIX,
     CredentialError,
@@ -67,7 +68,10 @@ __all__ = [
     "DataError",
     "SimulationData",
     "load_simulation_data",
+    "exact_raw",
+    "exact_value",
     "scaled_raw",
+    "scaled_value",
     "parse_parameters",
     "REPORT_VERSION",
     "ReportError",

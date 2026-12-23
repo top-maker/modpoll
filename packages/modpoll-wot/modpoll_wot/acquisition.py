@@ -52,6 +52,8 @@ class Member:
     physical_bits: bool = False
     bit_count: int | None = None
     scalar: bool = False
+    # The constant added after the multiplier; None also when the document says zero.
+    value_offset: Decimal | None = None
 
     @property
     def width(self):
@@ -76,25 +78,25 @@ def type_width(dtype, *, bit_table=False):
     raise AcquisitionError(f"unsupported data type: {dtype}")
 
 
-MULTIPLIER = re.compile(r"([+-]?)([0-9]*)(?:\.([0-9]*))?(?:[eE]([+-]?[0-9]+))?")
-MAX_MULTIPLIER_NUMBER = 2**53 - 1
-MAX_MULTIPLIER_DIGITS = 15
-MAX_MULTIPLIER_EXPONENT = 30
+DECIMAL = re.compile(r"([+-]?)([0-9]*)(?:\.([0-9]*))?(?:[eE]([+-]?[0-9]+))?")
+MAX_DECIMAL_NUMBER = 2**53 - 1
+MAX_DECIMAL_DIGITS = 15
+MAX_DECIMAL_EXPONENT = 30
 
 
-def multiplier_text(value):
-    """Return the canonical plain decimal of a multiplier, or refuse the value.
+def decimal_text(value):
+    """Return the canonical plain decimal of a multiplier or offset, or refuse the value.
 
     Works on the digits as written, so no float or decimal context can round them.
     """
     if not isinstance(value, str):
-        if abs(value) > MAX_MULTIPLIER_NUMBER:
+        if abs(value) > MAX_DECIMAL_NUMBER:
             raise AcquisitionError(
                 "a JSON number may be at most 2^53 - 1; write it as a decimal string"
             )
         # The shortest decimal that gives the same double, as in JavaScript.
         value = str(value)
-    match = MULTIPLIER.fullmatch(value)
+    match = DECIMAL.fullmatch(value)
     if match is None or not (match[2] or match[3]):
         raise AcquisitionError("expected a decimal number")
     sign, whole, fraction, power = match.groups(default="")
@@ -102,11 +104,11 @@ def multiplier_text(value):
     digits = written.rstrip("0")
     if not digits:
         return "0"
-    if len(digits) > MAX_MULTIPLIER_DIGITS:
+    if len(digits) > MAX_DECIMAL_DIGITS:
         raise AcquisitionError(
-            f"more than {MAX_MULTIPLIER_DIGITS} significant digits"
+            f"more than {MAX_DECIMAL_DIGITS} significant digits"
         )
-    limit = MAX_MULTIPLIER_EXPONENT
+    limit = MAX_DECIMAL_EXPONENT
     # Ten digits of an exponent are enough: a document has at most 2^20 bytes to balance them.
     exponent = int(power.lstrip("+-0")[:10] or "0") * (-1 if power[:1] == "-" else 1)
     # The value is 0.<digits> times ten to the power of point.
@@ -153,7 +155,8 @@ def _schema_type(prop, dtype, bit, multiplier, path):
 
 
 def validate_member(
-    name, prop, dtype, *, entity, bit, multiplier, endian, scalar, count, path
+    name, prop, dtype, *, entity, bit, multiplier, endian, scalar, count, path,
+    value_offset=None,
 ):
     """Validate decoded property semantics directly, without a legacy document."""
     bits = entity in ("Coil", "DiscreteInput")
@@ -169,7 +172,7 @@ def validate_member(
     if entity in ("DiscreteInput", "InputRegister") and writable:
         raise AcquisitionError(f"{path}: read-only table requires readOnly")
     if multiplier is not None:
-        multiplier = Decimal(multiplier_text(multiplier))
+        multiplier = Decimal(decimal_text(multiplier))
     if not scalar:
         _schema_type(prop, dtype, bit, multiplier, path)
     return Member(
@@ -185,6 +188,7 @@ def validate_member(
         bits,
         count if bits else None,
         scalar,
+        value_offset,
     )
 
 

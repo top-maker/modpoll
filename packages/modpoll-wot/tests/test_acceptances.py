@@ -39,7 +39,9 @@ def test_each_vector_is_accepted_with_its_fingerprints_and_tags(vector):
     exported = export_td(document, host="device.example")
     # The exported TD is accepted too, and says the same as its source.
     for accepted in (document, exported):
-        assert model_fingerprint(accepted) == FINGERPRINTS["fingerprint"]
+        assert model_fingerprint(accepted) == vector.get(
+            "fingerprint", FINGERPRINTS["fingerprint"]
+        )
         assert point_fingerprints(accepted) == points
         assert {
             name: asdict(tag) for name, tag in reading_tags(accepted).items()

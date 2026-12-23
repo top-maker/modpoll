@@ -73,6 +73,7 @@ def create_devices(model):
                 access,
                 member.unit,
                 member.multiplier,
+                member.value_offset,
             )
             point.endian = member.byte_order
             point.physical_bits = member.physical_bits

@@ -262,3 +262,66 @@ def test_register_width_shortest_decimal(value, dtype, expected):
 @pytest.mark.parametrize("multiplier", [Decimal(0), Decimal("sNaN")])
 def test_a_value_that_cannot_be_inverted_does_not_name_the_raw(multiplier):
     assert not names_same_raw(1.5, 3, multiplier)
+
+
+def offset_point(device, raw, multiplier, offset, dtype="uint16"):
+    multiplier = None if multiplier is None else Decimal(multiplier)
+    point = Point(device, "value", "0", dtype, "r", None, multiplier, Decimal(offset))
+    point.update_value(raw)
+    device.add_point_mapping(point)
+    return point
+
+
+@pytest.mark.parametrize("precision", [None, 1])
+def test_a_value_with_an_offset_is_the_same_in_every_output(
+    capsys, caplog, tmp_path, precision
+):
+    point = offset_point(Device("meter", 1), 1200, "0.1", "-100")
+    handler = make_handler([point], precision=precision)
+    mqtt = FakeMqtt()
+    handler.mqtt_handler = mqtt
+    handler.mqtt_publish_topic_pattern = "test/{{device_name}}/data"
+
+    handler.print_results()
+    handler.publish_data()
+    handler.export(tmp_path / "snapshot.json")
+
+    assert table_values(capsys.readouterr().out) == ["20.0"]
+    assert mqtt.messages[-1][1].count("20.0") == 1
+    assert '"value": 20.0' in (tmp_path / "snapshot.json").read_text()
+    assert not warning_records(caplog)
+
+
+def test_precision_rounds_the_value_after_the_offset(caplog):
+    point = offset_point(Device("meter", 1), 1234, "0.001", "-0.5")
+    handler = make_handler([point], precision=2)
+    rendered = handler.render_point(point)
+    assert rendered == 0.73
+    handler.warn_truncated(point, rendered)
+    (warning,) = warning_records(caplog)
+    assert "raw value 1234" in warning.getMessage()
+
+
+@pytest.mark.parametrize("raw", [2**64 - 1, 2**53 + 1, 0])
+def test_whole_numbers_with_an_offset_stay_exact_integers(raw):
+    point = offset_point(Device("meter", 1), raw, None, "-40", "uint64")
+    assert (type(point.val), point.val) == (int, raw - 40)
+    assert make_handler([point]).render_point(point) == raw - 40
+
+
+def test_a_float_register_keeps_every_digit_after_an_offset():
+    # 1000.1 is the same float32 as this sum, but names another raw value.
+    point = offset_point(
+        Device("meter", 1), 0.10009765625, None, "1000", dtype="float32"
+    )
+    assert make_handler([point]).render_point(point) == 1000.10009765625
+
+
+@pytest.mark.parametrize("raw", [2**64 - 1, 2**53 + 1, 2301])
+def test_a_point_without_an_offset_reads_as_before(raw):
+    device = Device("meter", 1)
+    unscaled = Point(device, "unscaled", "0", "uint64", "r", None, None)
+    unscaled.update_value(raw)
+    assert (type(unscaled.val), unscaled.val) == (int, raw)
+    assert scaled_point(device, "scaled", raw, "0.1").val == raw * 0.1
+    assert scaled_point(device, "whole", raw, "10").val == raw * 10.0

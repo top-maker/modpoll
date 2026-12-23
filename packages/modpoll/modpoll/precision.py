@@ -16,7 +16,7 @@ from decimal import Decimal, InvalidOperation, localcontext
 import math
 import struct
 
-from modpoll_wot import DataError, scaled_raw
+from modpoll_wot import DataError, exact_value, scaled_raw
 
 
 AUTO = "auto"
@@ -45,46 +45,50 @@ def parse_precision(text):
     return count
 
 
-def render_value(value, precision, *, dtype=None, raw=None, multiplier=None):
+def render_value(
+    value, precision, *, dtype=None, raw=None, multiplier=None, offset=None
+):
     """Return the value as the console, MQTT and JSON output should show it.
 
     `precision` is None for the automatic mode.  `raw` is the decoded value
-    before the multiplier was applied and `multiplier` its exact decimal,
-    which together let a scaled reading render without float artefacts.
+    before the multiplier and the offset were applied, and `multiplier` and
+    `offset` are their exact decimals, which together let a scaled reading
+    render without float artefacts.
     """
     if isinstance(value, bool) or not isinstance(value, float):
         return value
-    exact = _exact_scaled(raw, multiplier)
+    exact = _exact_scaled(raw, multiplier, offset)
     if exact is not None:
         if precision is not None:
             return _as_float(_quantize(exact, precision), value)
         rendered = _as_float(exact, None)
         if rendered is None:
             return value
-        return rendered if names_same_raw(rendered, raw, multiplier) else value
+        return rendered if names_same_raw(rendered, raw, multiplier, offset) else value
     if precision is None:
-        return _shortest_at_width(value, dtype)
+        # At the register width a sum could lose digits of the raw value.
+        return value if offset is not None else _shortest_at_width(value, dtype)
     return round(value, precision)
 
 
-def names_same_raw(value, raw, multiplier):
+def names_same_raw(value, raw, multiplier, offset=None):
     """Whether the value still names the same raw register value."""
-    if multiplier is None or raw is None:
+    if raw is None or (multiplier is None and offset is None):
         return True
     try:
-        return scaled_raw(value, multiplier) == raw
+        return scaled_raw(value, multiplier, offset) == raw
     except (DataError, ValueError, ZeroDivisionError, OverflowError):
         return False
 
 
-def _exact_scaled(raw, multiplier):
+def _exact_scaled(raw, multiplier, offset):
     """The exact decimal of a scaled reading, or None when it does not apply."""
-    if multiplier is None or raw is None:
+    if raw is None or (multiplier is None and offset is None):
         return None
     if isinstance(raw, bool) or not isinstance(raw, int):
         return None
     try:
-        return Decimal(raw) * multiplier
+        return exact_value(raw, multiplier, offset)
     except (InvalidOperation, TypeError, ValueError):
         return None
 

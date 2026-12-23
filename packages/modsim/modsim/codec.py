@@ -6,7 +6,7 @@ from fractions import Fraction
 from typing import Any
 
 from jsonschema import Draft7Validator  # type: ignore[import-untyped]
-from modpoll_wot import DataError, scaled_raw
+from modpoll_wot import DataError, exact_raw, exact_value, scaled_raw, scaled_value
 
 FORMATS = {
     "uint16": "H",
@@ -37,6 +37,7 @@ class Codec:
             if member.multiplier is not None
             else Fraction(1)
         )
+        self.shift = Fraction(str(member.value_offset or 0))
         self.validator = Draft7Validator(schema)
         if (
             self.dtype not in FORMATS
@@ -96,12 +97,44 @@ class Codec:
         if member.scalar:
             return bool(raw)
         if self.dtype.startswith("float"):
-            value = raw * float(self.factor)
+            value = self.engineering(raw)
             if not math.isfinite(value):
                 raise ValueError(f"{self.name}: non-finite decoded value")
             return value
-        value = raw * self.factor
-        return value.numerator if value.denominator == 1 else float(value)
+        return self.engineering(raw)
+
+    def engineering(self, raw: int | float) -> int | float:
+        """The value of a raw value, a whole number as an int for integer wire types."""
+        value = exact_value(raw, self.member.multiplier, self.member.value_offset)
+        if isinstance(value, float):
+            return value
+        numerator, denominator = value.as_integer_ratio()
+        return numerator if denominator == 1 else float(value)
+
+    def raw_integer(self, value: int | float) -> int:
+        """The raw integer that reads back as the value.
+
+        Near the limit of a 64-bit type one double can stand for raw values on both
+        sides of the limit; then the limit itself is served.
+        """
+        scaling = self.member.multiplier, self.member.value_offset
+        raw: int = scaled_raw(value, *scaling)
+        low, high = self.limits()
+        limit = min(max(raw, low), high)
+        if (
+            limit != raw
+            and self.member.value_offset is not None
+            and isinstance(value, float)
+            and scaled_value(limit, *scaling) == value
+        ):
+            return limit
+        return raw
+
+    def limits(self) -> tuple[int, int]:
+        width = int(self.dtype.lstrip("uint"))
+        if self.dtype.startswith("int"):
+            return -(1 << (width - 1)), (1 << (width - 1)) - 1
+        return 0, (1 << width) - 1
 
     def encode(self, value: Any) -> list[tuple[int, int]]:
         """Return (value, owned mask) for each wire cell, preserving other bits."""
@@ -139,28 +172,17 @@ class Codec:
             else:
                 if type(value) not in (int, float):
                     raise ValueError(f"{self.name}: expected a finite numeric value")
-                if self.dtype.startswith("float"):
-                    if not self.factor:
-                        if value != 0:
-                            raise ValueError(
-                                f"{self.name}: zero multiplier only represents zero"
-                            )
-                        raw = 0.0
-                    else:
-                        raw = float(Fraction(str(value)) / self.factor)
-                else:
-                    # Exact decimals and the floats modpoll exports both map back.
-                    try:
-                        raw = scaled_raw(
-                            value,
-                            (
-                                1
-                                if self.member.multiplier is None
-                                else self.member.multiplier
-                            ),
+                try:
+                    if self.dtype.startswith("float"):
+                        raw = float(
+                            exact_raw(value, member.multiplier, member.value_offset)
+                            or 0
                         )
-                    except DataError as exc:
-                        raise ValueError(f"{self.name}: {exc}") from exc
+                    else:
+                        # Exact decimals and the floats modpoll exports both map back.
+                        raw = self.raw_integer(value)
+                except DataError as exc:
+                    raise ValueError(f"{self.name}: {exc}") from exc
             try:
                 payload = self.ordered(struct.pack(">" + FORMATS[self.dtype], raw))
             except (OverflowError, struct.error) as exc:
@@ -222,15 +244,12 @@ class Codec:
             capacity = int(self.dtype[6:])
             return ["", "x" * length] if length <= capacity else [""]
         if not self.factor:
-            return [0]
+            return [self.engineering(0)]
         candidates: list = [0]
         # Integer wire types use exact rational interval arithmetic and a raw
         # quantum. This avoids enumeration and float loss at 64-bit boundaries.
         if self.dtype.startswith(("int", "uint")):
-            width = int(self.dtype.lstrip("uint"))
-            signed = self.dtype.startswith("int")
-            low = -(1 << (width - 1)) if signed else 0
-            high = (1 << (width - 1)) - 1 if signed else (1 << width) - 1
+            low, high = self.limits()
             for key, lower, exclusive in [
                 ("minimum", True, False),
                 ("exclusiveMinimum", True, True),
@@ -239,7 +258,7 @@ class Codec:
             ]:
                 if key not in schema:
                     continue
-                bound = Fraction(str(schema[key])) / self.factor
+                bound = (Fraction(str(schema[key])) - self.shift) / self.factor
                 raw_lower = lower == (self.factor > 0)
                 if raw_lower:
                     low = max(
@@ -249,26 +268,28 @@ class Codec:
                     high = min(
                         high, math.ceil(bound) - 1 if exclusive else math.floor(bound)
                     )
-            quantum = 1
+            quantum, first = 1, 0
             if "multipleOf" in schema:
-                quantum = abs(
-                    (Fraction(str(schema["multipleOf"])) / self.factor).numerator
-                )
+                # Solve raw × ratio + shift ≡ 0 modulo the step, in units of the step.
+                step = Fraction(str(schema["multipleOf"]))
+                ratio, shift = self.factor / step, self.shift / step
+                quantum = ratio.denominator
+                needed = -shift * quantum
+                if needed.denominator != 1:
+                    return candidates
+                first = needed.numerator * pow(ratio.numerator, -1, quantum) % quantum
             for raw in (
-                math.ceil(Fraction(low, quantum)) * quantum,
-                math.floor(Fraction(high, quantum)) * quantum,
+                math.ceil(Fraction(low - first, quantum)) * quantum + first,
+                math.floor(Fraction(high - first, quantum)) * quantum + first,
             ):
                 if low <= raw <= high:
-                    result = raw * self.factor
-                    candidates.append(
-                        result.numerator if result.denominator == 1 else float(result)
-                    )
+                    candidates.append(self.engineering(raw))
             return candidates
         for key in ("minimum", "exclusiveMinimum", "maximum", "exclusiveMaximum"):
             if key in schema:
                 bound = schema[key]
                 candidates.append(bound)
-                float_raw = float(Fraction(str(bound)) / self.factor)
+                float_raw = float((Fraction(str(bound)) - self.shift) / self.factor)
                 try:
                     packed = struct.pack(">" + FORMATS[self.dtype], float_raw)
                     number = int.from_bytes(packed, "big")
@@ -277,10 +298,12 @@ class Codec:
                         neighbors.extend([1, (1 << (8 * len(packed) - 1)) | 1])
                     for neighbor in neighbors:
                         if 0 <= neighbor < 1 << (8 * len(packed)):
-                            adjusted = struct.unpack(
-                                ">" + FORMATS[self.dtype],
-                                neighbor.to_bytes(len(packed), "big"),
-                            )[0] * float(self.factor)
+                            adjusted = self.engineering(
+                                struct.unpack(
+                                    ">" + FORMATS[self.dtype],
+                                    neighbor.to_bytes(len(packed), "big"),
+                                )[0]
+                            )
                             if math.isfinite(adjusted):
                                 candidates.append(adjusted)
                 except (OverflowError, struct.error):

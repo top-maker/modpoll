@@ -19,10 +19,10 @@ change anything.**
 | | Stable from 1.0.0 | Experimental |
 | --- | --- | --- |
 | Contract | Profile, fingerprints and their shared vectors | Verification reports; simulation data; credentials file and Workspace references; the `node-wot` export target; the command line; in the catalog, the file format of the common readings and of verification records |
-| Python names | `__version__`, `MAX_BYTES`, `load_document`, `load_model`, `loads_model`, `parse_model`, `parse_parameters`, `instantiate`, `export_td` (target project only), `validate_standard`, `parse_acquisition`, `type_width`, `Model`, `Group`, `Member`, `AcquisitionError`, `ModelValidationError`, `point_fingerprints`, `model_fingerprint` | `PROFILE_VERSION`, `NAMESPACE`, `reading_tags`, `ReadingTag`, `identity_constants`, `identity_result`, `validate_report`, `check_report`, `ReportCheck`, `REPORT_VERSION`, `ReportError`, `SimulationData`, `load_simulation_data`, `scaled_raw`, `DataError`, `Session`, `Reference`, `REFERENCE_PREFIX`, `CredentialError`, `parse_reference`, `active_server`, `load_session`, `save_session`, `forget_session`, `server_url`, `project_point_table` |
+| Python names | `__version__`, `MAX_BYTES`, `load_document`, `load_model`, `loads_model`, `parse_model`, `parse_parameters`, `instantiate`, `export_td` (target project only), `validate_standard`, `parse_acquisition`, `type_width`, `Model`, `Group`, `Member`, `AcquisitionError`, `ModelValidationError`, `point_fingerprints`, `model_fingerprint` | `PROFILE_VERSION`, `NAMESPACE`, `reading_tags`, `ReadingTag`, `identity_constants`, `identity_result`, `validate_report`, `check_report`, `ReportCheck`, `REPORT_VERSION`, `ReportError`, `SimulationData`, `load_simulation_data`, `exact_raw`, `exact_value`, `scaled_raw`, `scaled_value`, `DataError`, `Session`, `Reference`, `REFERENCE_PREFIX`, `CredentialError`, `parse_reference`, `active_server`, `load_session`, `save_session`, `forget_session`, `server_url`, `project_point_table` |
 
 Everything that is not in the stable column is **experimental**: it may change in any minor version, and each change
-is listed in the release notes. Parts become stable one by one, each by its own decision. The catalog makes its own
+is listed in the release notes. Signing in, uploading and `modiohub:` references are experimental. Parts become stable one by one, each by its own decision. The catalog makes its own
 promise for product IDs and the names of common readings.
 
 ### What the promise means
@@ -65,6 +65,13 @@ for 6 months, and nothing else. modpoll 1.x is treated the same way after modpol
 
 ## What changed and what you must do
 
+### After 0.8.0a1
+
+| What changed | What you must do |
+| --- | --- |
+| New optional field [`modpoll:valueOffset`](profile.md#value-offset): a constant added after the multiplier. Earlier versions refuse a document that uses it | Nothing. Existing values and fingerprints stay the same |
+| Python: `Member.value_offset` and the point table field `value_offset` are new, and `scaled_raw` takes an optional offset | Pass the offset wherever you pass the multiplier. `Member.offset` still is the register offset |
+
 ### 0.8.0a1
 
 Compared with modpoll-wot 0.7.0a4. Releases built on 0.7.0a4 refuse profile 1.0, so update your documents together
@@ -105,6 +112,7 @@ An implementation in another language proves that it follows this contract with 
 | `modsim.tm.json`, `conformance.tm.json`, `edge-cases.tm.json` | The Thing Models of the three files above. Read the numbers of `edge-cases.tm.json` from its text |
 | `conformance.rejections.json` | Accept `conformance.tm.json`, and refuse it after each `patch`. Where a vector has `field`, name that field and its place. See [rejection vectors](profile.md#rejection-vectors) |
 | `conformance.acceptances.json` | Accept each patched `conformance.tm.json` with the stated fingerprints and reading tags. See [acceptance vectors](profile.md#acceptance-vectors) |
+| `value-offset.values.json` | Calculate the result of each raw value. See [raw values and results](profile.md#raw-values-and-results) |
 
 From a checkout of the repository, `mise run wot:test` runs the Python implementation against all of them.
 [tests/check-multipliers.mjs](https://github.com/top-maker/modpoll/blob/v2/packages/modpoll-wot/tests/check-multipliers.mjs)
