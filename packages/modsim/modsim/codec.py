@@ -40,7 +40,7 @@ class Codec:
         self.validator = Draft7Validator(schema)
         if (
             self.dtype not in FORMATS
-            and self.dtype not in ("bool", "bool8", "bool16")
+            and self.dtype != "bool"
             and not self.dtype.startswith("string")
         ):
             raise ValueError(f"{self.name}: unsupported codec {self.dtype}")
@@ -89,9 +89,6 @@ class Codec:
             return bool(
                 (int.from_bytes(self.ordered(payload), "big") >> member.bit) & 1
             )
-        if self.dtype in ("bool", "bool8", "bool16"):
-            count = 16 if self.dtype == "bool16" else 8
-            return [bool(payload[i // 8] & (1 << (i % 8))) for i in range(count)]
         payload = self.ordered(payload)
         if self.dtype.startswith("string"):
             return payload[: int(self.dtype[6:])].decode("utf-8").rstrip("\0")
@@ -126,19 +123,6 @@ class Codec:
                 raise ValueError(f"{self.name}: expected boolean")
             mask = self.ordered((1 << member.bit).to_bytes(2, "big"))
             payload = mask if value else b"\0\0"
-        elif self.dtype in ("bool", "bool8", "bool16"):
-            count = 16 if self.dtype == "bool16" else 8
-            if (
-                not isinstance(value, list)
-                or len(value) != count
-                or any(type(v) is not bool for v in value)
-            ):
-                raise ValueError(f"{self.name}: expected {count} boolean bits")
-            payload = bytes(
-                sum(int(v) << j for j, v in enumerate(value[i : i + 8]))
-                for i in range(0, count, 8)
-            ).ljust(length, b"\0")
-            mask = (b"\xff" * (count // 8)).ljust(length, b"\0")
         elif self.dtype.startswith("string"):
             capacity = int(self.dtype[6:])
             payload = value.encode("utf-8")
@@ -228,12 +212,11 @@ class Codec:
         if schema.get("type") == "boolean":
             return [False, True]
         if schema.get("type") == "array":
-            count = self.span if self.bits else (16 if self.dtype == "bool16" else 8)
             item = schema.get("items", {})
             preferred = next(
                 (v for v in [False, True] if Draft7Validator(item).is_valid(v)), False
             )
-            return [[preferred] * count]
+            return [[preferred] * self.span]
         if self.dtype.startswith("string"):
             length = schema.get("minLength", 0)
             capacity = int(self.dtype[6:])
