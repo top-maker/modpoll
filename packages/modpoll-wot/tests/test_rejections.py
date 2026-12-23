@@ -25,10 +25,10 @@ ANSWERS = {
     "title-blank": "title cannot be empty",
     "security-scheme": "supports only nosec",
     "root-feature": "unsupported executable profile feature",
-    "root-modbus-field": "root Modbus fields are unsupported",
-    "root-project-extension": "unsupported root project extension",
+    "root-modbus-field": "field outside Forms and read blocks",
+    "root-project-extension": "field outside Forms and read blocks",
     "vocabulary-alias": "unsupported fixed vocabulary aliases",
-    "property-protocol-metadata": "protocol metadata belongs in Forms",
+    "property-protocol-metadata": "field outside Forms and read blocks",
     "href-invalid": "invalid concrete Modbus TCP href",
     "href-disagrees": "href disagrees with",
     "unit-id-inconsistent": "inconsistent Unit IDs",
@@ -54,6 +54,15 @@ ANSWERS = {
     "group-member": "unknown or duplicate member",
     "group-member-span": "member outside group or wrong entity",
     "property-ungrouped": "exactly one acquisition group",
+    "unknown-field": "unsupported field",
+    "reserved-field": "reserved for a later version",
+    "info-object": "/modpoll:info: expected an object",
+    "info-size": "/modpoll:info: larger than 16384 bytes",
+    "tag-form": "is not a reading tag",
+    "tag-channel": "channel number",
+    "tag-second": "more than one reading tag",
+    "tag-repeated": "already tagged on property u32_be",
+    "tag-place": "only a property may have a modpoll: tag",
 }
 
 
@@ -106,6 +115,8 @@ def test_each_vector_is_rejected_by_its_rule(vector, instance):
         assert isinstance(refusal.value, ModelValidationError)
     else:
         assert ANSWERS[vector["rule"]] in str(refusal.value)
+    if "field" in vector:
+        assert str(refusal.value).startswith(f"{vector['field']}: ")
 
 
 def test_every_rule_has_a_vector():

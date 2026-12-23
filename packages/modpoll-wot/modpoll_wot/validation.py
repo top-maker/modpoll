@@ -14,6 +14,12 @@ class ModelValidationError(AcquisitionError):
     """A document does not match its selected schema."""
 
 
+def json_pointer(*parts):
+    return "".join(
+        "/" + str(part).replace("~", "~0").replace("/", "~1") for part in parts
+    )
+
+
 def _no_remote(uri):
     raise ModelValidationError(f"remote schema resolution is disabled: {uri}")
 
@@ -50,10 +56,12 @@ def _validator(kind):
 def _validate(document, kind):
     error = next(_validator(kind).iter_errors(document), None)
     if error is not None:
-        path = "/" + "/".join(
-            str(p).replace("~", "~0").replace("/", "~1") for p in error.absolute_path
-        )
-        raise ModelValidationError(f"{path}: {error.message}")
+        path = json_pointer(*error.absolute_path)
+        if error.validator == "additionalProperties":
+            # Only Forms and read blocks have a closed list of fields. Name the field itself.
+            field = next(key for key in error.instance if key not in error.schema["properties"])
+            raise ModelValidationError(f"{path}{json_pointer(field)}: unsupported field")
+        raise ModelValidationError(f"{path or '/'}: {error.message}")
 
 
 def validate_standard(document, *, kind):

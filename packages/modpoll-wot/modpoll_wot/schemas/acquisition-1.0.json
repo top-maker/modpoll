@@ -54,9 +54,16 @@
         }
       }
     },
+    "modpoll:info": {
+      "type": "object"
+    },
     "properties": {
       "type": "object",
       "minProperties": 1,
+      "propertyNames": {
+        "minLength": 1,
+        "maxLength": 128
+      },
       "additionalProperties": {
         "type": "object",
         "required": [
