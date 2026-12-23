@@ -1,4 +1,38 @@
-# Modpoll 2.0.0a15 preview
+# Modpoll 2.0.0a16 preview
+
+Modpoll 2.0.0a16 pins modpoll-wot 0.8.0a1, which defines profile 1.0 of the Thing Model format. **Documents and scripts need
+changes.**
+
+**Known gap:** the Thing Models that [Open Modbus Catalog](https://github.com/top-maker/open-modbus-catalog) has now
+still carry the identifiers of profile 0.2, so this preview refuses them until the catalog publishes its changed ones. Until
+then, make the two replacements below in a copy, or stay on 2.0.0a15.
+
+### Thing Models
+
+Every Thing Model and Thing Description needs two new identifiers:
+
+- `"modpoll:version": "1.0"` instead of `"0.2"`;
+- in `@context`, `"modpoll": "https://w3id.org/modpoll/vocab#"` instead of the old address.
+
+An old document is refused with a message that names both. Fingerprints stay the same. Documents with the codecs
+`bool`, `bool8` or `bool16`, unknown `modpoll:` fields, or a multiplier of more than 15 significant digits need more
+changes: see [What changed and what you must do](https://github.com/top-maker/modpoll/blob/modpoll-wot-v0.8.0a1/packages/modpoll-wot/CONTRACT.md#what-changed-and-what-you-must-do).
+CSV configurations are not affected.
+
+### Verification reports
+
+- `--report` no longer reads the whole model. It reads the points with a reading tag (of numbered channels only the
+  lowest) and the identity points; in a model without tags all points, if there are at most 32. Name the points
+  yourself with the new `--points NAME,...`, for example in a larger model without tags.
+- Only the blocks that hold a chosen point are read. The output says which channels were not verified and what a report
+  does not prove. `--report` with `--export` is refused when a block is left out.
+- `--confirm all` is removed. Confirm each point that you compared with the device: `--confirm NAME ...`. On a terminal,
+  modpoll lists the values and asks which agreed and which were wrong; an empty answer changes nothing, and `--yes`
+  confirms no value.
+- The report has schema 6. A report saved by an older version cannot be uploaded: read the device again. A service that
+  knows only schema 5 refuses the new report; modpoll says so and keeps the file.
+
+## Modpoll 2.0.0a15 preview
 
 Modpoll 2.0.0a15 pins modpoll-wot 0.7.0a4, which publishes the rejection vectors for other implementations of the
 Thing Model rules (`conformance.rejections.json`, with no change to the package code).
