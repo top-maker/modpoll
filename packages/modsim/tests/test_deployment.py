@@ -12,6 +12,7 @@ from unittest.mock import patch
 
 import pytest
 import yaml
+from modpoll_wot import PROFILE_VERSION
 from ports import serve
 from pymodbus.client import ModbusTcpClient
 
@@ -179,7 +180,7 @@ def test_remote_model_uses_https_raw_and_shared_json_checks():
             model_document("https://github.com/top-maker/modsim/blob/v2/device.json")[
                 "modpoll:version"
             ]
-            == "0.2"
+            == PROFILE_VERSION
         )
         assert (
             request.call_args.args[0].full_url

@@ -1,4 +1,4 @@
-"""Wire and third-party Consumer acceptance for the 0.2 source candidate."""
+"""Wire and third-party Consumer acceptance for the executable profile."""
 
 import copy
 import json
@@ -9,6 +9,7 @@ import subprocess
 from unittest.mock import patch
 
 import pytest
+from modpoll_wot import PROFILE_VERSION
 from pymodbus.client import ModbusTcpClient
 
 profile = pytest.importorskip(
@@ -25,7 +26,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def run_model(model, port):
     client = ModbusTcpClient("127.0.0.1", port=port)
-    handler = ModbusHandler(client, "<contract-0.2>", interval=0, daemon=True)
+    handler = ModbusHandler(client, "<contract>", interval=0, daemon=True)
     handler.deviceList = create_devices(model)
     handler.poll()
     device = handler.deviceList[0]
@@ -43,7 +44,7 @@ def test_all_four_blocks_and_37_values_match_legacy(live_modsim):
 
 def numeric_document():
     d = json.loads((ROOT / "tests/fixtures/numeric.tm.json").read_text())
-    d["modpoll:version"] = "0.2"
+    d["modpoll:version"] = PROFILE_VERSION
     return d
 
 

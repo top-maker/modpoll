@@ -8,6 +8,7 @@ import unittest
 from unittest.mock import patch
 from io import StringIO
 
+from modpoll_wot import PROFILE_VERSION
 from modpoll_wot import __main__ as cli
 
 if not hasattr(cli, "_result"):
@@ -100,7 +101,7 @@ class CommandTests(unittest.TestCase):
         self.assertNotIn("\x1b[", basic.stdout)
         profile = self.run_cli("validate", source, "--profile")
         self.assertEqual(profile.returncode, 0, profile.stderr)
-        self.assertIn("Executable profile 0.2: passed", profile.stdout)
+        self.assertIn(f"Executable profile {PROFILE_VERSION}: passed", profile.stdout)
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "starter.json"
             self.assertEqual(

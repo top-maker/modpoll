@@ -1,7 +1,7 @@
 """Adapt validated WoT configuration to the existing Modpoll execution engine."""
 
 from modpoll_wot import AcquisitionError
-from modpoll_wot import MAX_BYTES, loads_model
+from modpoll_wot import MAX_BYTES, PROFILE_VERSION, loads_model
 import requests
 
 from .login import headers
@@ -40,9 +40,10 @@ def read_model(
         payload = read_payload(location, timeout=timeout)
     model = loads_model(payload, source=location, unit_id=unit_id, **instance)
     # Enforce application policy even with an older, exactly pinned wheel.
-    if model.profile_version != "0.2":
+    if model.profile_version != PROFILE_VERSION:
         raise ValueError(
-            "unsupported executable profile; expected modpoll:version '0.2'"
+            "unsupported executable profile; "
+            f"expected modpoll:version '{PROFILE_VERSION}'"
         )
     return model
 

@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 
 import pytest
+from modpoll_wot import NAMESPACE, PROFILE_VERSION
 
 from pymodbus.constants import ExcCodes
 
@@ -15,7 +16,7 @@ from modsim.wot import configure
 CONTEXT = [
     "https://www.w3.org/2022/wot/td/v1.1",
     {
-        "modpoll": "https://top-maker.github.io/modpoll/vocab/wot-modbus#",
+        "modpoll": NAMESPACE,
         "modv": "https://www.w3.org/2019/wot/modbus",
         "xsd": "http://www.w3.org/2001/XMLSchema#",
     },
@@ -71,7 +72,7 @@ def configure_properties(tmp_path, properties, initial=None):
         "@context": CONTEXT,
         "@type": "tm:ThingModel",
         "title": "codec-fixture",
-        "modpoll:version": "0.2",
+        "modpoll:version": PROFILE_VERSION,
         "properties": properties,
         "modpoll:acquisition": acquisition,
     }

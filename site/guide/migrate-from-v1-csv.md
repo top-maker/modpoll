@@ -1,11 +1,11 @@
 # Migrate from v1 CSV
 
 modpoll 2.x loads v1 CSV configurations: pass them to `--config` as before, and the format is detected from the
-content. Existing v1 commands keep working unchanged. Migrating to profile 0.2 is still recommended for new or
+content. Existing v1 commands keep working unchanged. Migrating to profile 1.0 is still recommended for new or
 heavily edited configurations, because a Thing Model is validated offline, carries access and unit metadata
 explicitly, and is what the ModioHub catalog publishes. modpoll does not call an AI service at runtime.
 
-Convert configurations to profile 0.2 as described in the [modpoll-wot profile](../reference/modpoll-wot/profile.md).
+Convert configurations to profile 1.0 as described in the [modpoll-wot profile](../reference/modpoll-wot/profile.md).
 Profile 0.1 is rejected; migrate its member mapping into Forms and use physical bit addresses. Check the
 executable profile and bundled schemas before using a conversion.
 
@@ -61,7 +61,7 @@ alongside this prompt. The AI may prepare files, but an operator still verifies 
 
 ```text
 Convert the supplied v1 modpoll CSV into the current executable WoT TM 1.1
-profile 0.2. Read the supplied profile.md and acquisition schema first. This
+profile 1.0. Read the supplied profile.md and acquisition schema first. This
 task changes configuration format; do not redesign addresses or sampling.
 
 Output:

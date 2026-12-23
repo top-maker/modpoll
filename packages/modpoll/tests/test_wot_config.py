@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 
 import pytest
+from modpoll_wot import NAMESPACE
 
 from modpoll import login
 from modpoll.modbus_task import ModbusHandler
@@ -153,7 +154,7 @@ def test_profile_01_is_rejected_before_device_execution(
         "@context": [
             "https://www.w3.org/2022/wot/td/v1.1",
             {
-                "modpoll": "https://top-maker.github.io/modpoll/vocab/wot-modbus#",
+                "modpoll": NAMESPACE,
                 "modv": "https://www.w3.org/2019/wot/modbus",
             },
         ],
@@ -211,7 +212,7 @@ def test_profile_01_is_rejected_before_device_execution(
         path = tmp_path / "old-device.json"
         path.write_bytes(payload)
         location = str(path)
-    with pytest.raises(ValueError, match="expected.*0.2"):
+    with pytest.raises(ValueError, match="expected.*1.0"):
         read_model(location, timeout=1, unit_id=None)
     handler = ModbusHandler(object(), location)
     assert not handler.load_config()

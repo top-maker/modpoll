@@ -4,6 +4,7 @@ import argparse
 import copy
 import hashlib
 from importlib.metadata import version
+from importlib.util import module_from_spec, spec_from_file_location
 from datetime import datetime, timezone
 import json
 import os
@@ -14,15 +15,24 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 import time
-from urllib.request import urlopen
 
-from modpoll_wot import export_td
+from modpoll_wot import PROFILE_VERSION, export_td
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 TM_PATH = "products/advantech/adam-5017uh/model.tm.json"
 VALUES = [0x1234, 0x8001, 0xABCD, 0, 65535, 42, 0x0102, 0xFE01]
 EXPECTED = {f"AI{i}_RAW": value for i, value in enumerate(VALUES)}
+
+
+def fetch_models(lock, destination):
+    """Fetch the pinned files with fetch-models.py, next to this script."""
+    spec = spec_from_file_location(
+        "fetch_models", Path(__file__).resolve().parent / "fetch-models.py"
+    )
+    module = module_from_spec(spec)
+    spec.loader.exec_module(module)
+    module.fetch(lock, destination)
 
 
 def receive(stream, count):
@@ -54,12 +64,6 @@ def run(args):
     revision = lock["revision"]
     if len(revision) != 40 or any(c not in "0123456789abcdef" for c in revision):
         raise ValueError("Full immutable data commit required")
-    url = f"https://raw.githubusercontent.com/{lock['repository']}/{revision}/{TM_PATH}"
-    with urlopen(url, timeout=20) as response:
-        payload = response.read(2 * 1024 * 1024 + 1)
-    digest = hashlib.sha256(payload).hexdigest()
-    if digest != lock["files"][TM_PATH]:
-        raise ValueError("Catalog TM hash mismatch")
     reader = args.node_reader.resolve()
     node_versions = {
         name: json.loads(
@@ -76,6 +80,11 @@ def run(args):
         port = reserve.getsockname()[1]
     with TemporaryDirectory(prefix="modsim-catalog-interop-") as temporary:
         work = Path(temporary)
+        # Every client reads this copy: verified against the lock, with the current identifiers.
+        fetch_models(args.lock, work / "inputs")
+        model = work / "inputs" / TM_PATH
+        payload = model.read_bytes()
+        tm_digest = hashlib.sha256(payload).hexdigest()
         data = work / "initial.data.json"
         data.write_text(json.dumps({"version": "1", "initial": EXPECTED}))
         env = dict(os.environ)
@@ -87,7 +96,7 @@ def run(args):
                     "-m",
                     "modsim",
                     "--config",
-                    url,
+                    str(model),
                     "--bind",
                     "127.0.0.1",
                     "--port",
@@ -137,7 +146,7 @@ def run(args):
                         "--unit-id",
                         "1",
                         "--config",
-                        url,
+                        str(model),
                         "--timeout",
                         "10",
                         "--interval",
@@ -211,8 +220,9 @@ def run(args):
             "request-hex": struct.pack(">HHHBBHH", 7, 0, 6, 1, 4, 1, 8).hex(),
             "response-hex": (raw_header + raw_body).hex(),
         },
-        "tm-sha256": digest,
-        "profile": "0.2",
+        "tm-sha256": lock["files"][TM_PATH],
+        "tm-used-sha256": tm_digest,
+        "profile": PROFILE_VERSION,
         "modsim": version("modsim"),
         "simulator-interpreter": version("modpoll-wot"),
         "clients": versions,

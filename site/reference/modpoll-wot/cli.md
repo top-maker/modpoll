@@ -22,7 +22,7 @@ references, device behavior or complete W3C conformance. The kind is detected fr
 instance options and `--param NAME=JSON` when needed.
 
 `new` writes `<title>.tm.json` in the current directory by default; use `-o` to choose another path. It never
-overwrites a file. The starter is a standard TM skeleton; add [profile 0.2](profile.md) mappings before
+overwrites a file. The starter is a standard TM skeleton; add [profile 1.0](profile.md) mappings before
 executable validation or export. Export accepts `--target node-wot-0.9.2` for the documented subset and never
 overwrites files.
 

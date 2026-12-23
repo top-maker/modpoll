@@ -2,7 +2,7 @@
   "@context": [
     "https://www.w3.org/2022/wot/td/v1.1",
     {
-      "modpoll": "https://top-maker.github.io/modpoll/vocab/wot-modbus#",
+      "modpoll": "https://w3id.org/modpoll/vocab#",
       "modv": "https://www.w3.org/2019/wot/modbus",
       "xsd": "http://www.w3.org/2001/XMLSchema#"
     }
@@ -10,7 +10,7 @@
   "@type": "tm:ThingModel",
   "title": "conformance",
   "description": "SIM-08 conformance fixture: every byte and word order and each profile extension, read by modpoll from modsim over TCP and RTU.",
-  "modpoll:version": "0.2",
+  "modpoll:version": "1.0",
   "properties": {
     "u32_be": {
       "type": "integer",

@@ -47,7 +47,8 @@ jobs:
         env:
           MODSIM_CATALOG_PLATFORM: '1'
         run: |
-          mkdir -p "$RUNNER_TEMP/cli-acceptance/tests" "$RUNNER_TEMP/cli-acceptance/examples"
+          mkdir -p "$RUNNER_TEMP/cli-acceptance/tests" "$RUNNER_TEMP/cli-acceptance/examples" "$RUNNER_TEMP/cli-acceptance/tools"
+          cp tools/fetch-models.py "$RUNNER_TEMP/cli-acceptance/tools/"
           cp tests/test_catalog_platform.py "$RUNNER_TEMP/cli-acceptance/tests/"
           cp examples/model-source.yaml "$RUNNER_TEMP/cli-acceptance/examples/"
           cd "$RUNNER_TEMP/cli-acceptance"

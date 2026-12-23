@@ -100,3 +100,23 @@ def test_csv_rejects_typed_parameters():
     assert result.returncode == 2
     assert "--param requires a Thing Model" in result.stderr + result.stdout
     assert "Traceback" not in result.stderr + result.stdout
+
+
+def test_old_identifiers_exit_2_with_both_replacements(tmp_path):
+    current = (ROOT / "examples/modsim.tm.json").read_text()
+    path = tmp_path / "old.tm.json"
+    path.write_text(
+        current.replace('"modpoll:version": "1.0"', '"modpoll:version": "0.2"').replace(
+            "https://w3id.org/modpoll/vocab#",
+            "https://top-maker.github.io/modpoll/vocab/wot-modbus#",
+        )
+    )
+    result = run("--config", str(path), "--once")
+    output = result.stderr + result.stdout
+    assert result.returncode != 0
+    assert '"modpoll:version": "1.0"' in output
+    assert "https://w3id.org/modpoll/vocab#" in output
+    assert "Traceback" not in output
+    path.write_text(current)
+    result = run("--config", str(path), "--once")
+    assert "No communication method specified" in result.stderr + result.stdout

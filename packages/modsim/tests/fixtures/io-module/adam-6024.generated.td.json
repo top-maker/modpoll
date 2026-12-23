@@ -2,14 +2,14 @@
   "@context": [
     "https://www.w3.org/2022/wot/td/v1.1",
     {
-      "modpoll": "https://top-maker.github.io/modpoll/vocab/wot-modbus#",
+      "modpoll": "https://w3id.org/modpoll/vocab#",
       "modv": "https://www.w3.org/2019/wot/modbus",
       "xsd": "http://www.w3.org/2001/XMLSchema#"
     }
   ],
   "title": "Advantech ADAM-6024 Ethernet Remote I/O Module",
   "description": "Thing Model for the Advantech ADAM-6024 remote I/O module: six analog inputs, two analog outputs, two digital inputs and two digital outputs. Analog channels are exposed as raw 16-bit Modbus words; digital channels are booleans. Register addresses are manual-derived candidates and are not hardware-verified. Confirm address tables, firmware behavior, analog ranges and wire normalization before using with physical equipment.",
-  "modpoll:version": "0.2",
+  "modpoll:version": "1.0",
   "properties": {
     "AI0_RAW": {
       "type": "integer",

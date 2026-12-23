@@ -12,6 +12,7 @@ import sys
 
 from ports import serve
 import pytest
+from modpoll_wot import NAMESPACE, PROFILE_VERSION
 
 MODPOLL = os.environ.get("MODSIM_TEST_MODPOLL_PYTHON")
 pytestmark = [
@@ -38,14 +39,14 @@ MODEL = {
     "@context": [
         "https://www.w3.org/2022/wot/td/v1.1",
         {
-            "modpoll": "https://top-maker.github.io/modpoll/vocab/wot-modbus#",
+            "modpoll": NAMESPACE,
             "modv": "https://www.w3.org/2019/wot/modbus",
             "xsd": "http://www.w3.org/2001/XMLSchema#",
         },
     ],
     "@type": "tm:ThingModel",
     "title": "replay-meter",
-    "modpoll:version": "0.2",
+    "modpoll:version": PROFILE_VERSION,
     "properties": {
         "VOLTAGE": register("unsignedShort", 0, multiplier="0.1"),
         "CURRENT": register("short", 1, multiplier="0.001"),

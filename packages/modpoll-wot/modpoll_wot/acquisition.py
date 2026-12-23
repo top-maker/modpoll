@@ -1,9 +1,15 @@
-"""Execution plan types and profile 0.2 member validation."""
+"""Execution plan types and member validation of the executable profile."""
 
 from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
 import re
 import math
+
+
+# The identifiers of the executable profile: the value of modpoll:version and the address
+# that @context binds to the modpoll prefix.
+PROFILE_VERSION = "1.0"
+NAMESPACE = "https://w3id.org/modpoll/vocab#"
 
 
 class AcquisitionError(ValueError):
@@ -145,7 +151,7 @@ def validate_member(
 
 
 def parse_acquisition(document) -> tuple[Group, ...]:
-    """Return the groups of a fully validated profile 0.2 document."""
+    """Return the groups of a fully validated executable profile document."""
     from .loading import parse_model
 
     return parse_model(document).groups

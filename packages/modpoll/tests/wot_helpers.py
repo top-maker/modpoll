@@ -2,6 +2,8 @@
 
 import json
 
+from modpoll_wot import NAMESPACE, PROFILE_VERSION
+
 
 def raw_form(dtype, address, *, quantity=None, entity="HoldingRegister", bit=None):
     raw_types = {
@@ -41,14 +43,14 @@ def meter_model(name="meter", start=0, count=1):
         "@context": [
             "https://www.w3.org/2022/wot/td/v1.1",
             {
-                "modpoll": "https://top-maker.github.io/modpoll/vocab/wot-modbus#",
+                "modpoll": NAMESPACE,
                 "modv": "https://www.w3.org/2019/wot/modbus",
                 "xsd": "http://www.w3.org/2001/XMLSchema#",
             },
         ],
         "@type": "tm:ThingModel",
         "title": name,
-        "modpoll:version": "0.2",
+        "modpoll:version": PROFILE_VERSION,
         "properties": {
             "value": {
                 "type": "integer",

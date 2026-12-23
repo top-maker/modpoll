@@ -1,5 +1,6 @@
 """Opt-in installed CLI smoke against a pinned public TM on each supported OS."""
 
+from importlib.util import module_from_spec, spec_from_file_location
 import json
 import os
 from pathlib import Path
@@ -10,7 +11,6 @@ import sys
 import time
 
 import pytest
-import yaml
 
 pytestmark = pytest.mark.skipif(
     os.environ.get("MODSIM_CATALOG_PLATFORM") != "1",
@@ -18,11 +18,13 @@ pytestmark = pytest.mark.skipif(
 )
 
 
-def test_remote_model_single_device_read_and_stop(tmp_path):
-    lock = yaml.safe_load(
-        (Path(__file__).resolve().parents[1] / "examples/model-source.yaml").read_text()
-    )
-    url = f"https://raw.githubusercontent.com/{lock['repository']}/{lock['revision']}/products/advantech/adam-5017uh/model.tm.json"
+def test_pinned_model_single_device_read_and_stop(tmp_path):
+    root = Path(__file__).resolve().parents[1]
+    spec = spec_from_file_location("fetch_models", root / "tools/fetch-models.py")
+    fetch_models = module_from_spec(spec)
+    spec.loader.exec_module(fetch_models)
+    fetch_models.fetch(root / "examples/model-source.yaml", tmp_path / "inputs")
+    model = tmp_path / "inputs/products/advantech/adam-5017uh/model.tm.json"
     data = tmp_path / "initial.data.json"
     values = [0x1234, 0x8001, 0xABCD, 0, 65535, 42, 0x0102, 0xFE01]
     data.write_text(
@@ -42,7 +44,7 @@ def test_remote_model_single_device_read_and_stop(tmp_path):
                 "-m",
                 "modsim",
                 "--config",
-                url,
+                str(model),
                 "--bind",
                 "127.0.0.1",
                 "--port",

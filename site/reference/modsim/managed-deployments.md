@@ -53,7 +53,7 @@ Models may also use bounded HTTPS URLs. Pin remote model revisions
 for repeatable runs.
 
 Each device contains only `id`, `model`, and optional `parameters`, `data`,
-`script` and `scriptParameters` (values a script reads as `device.parameters`). A model must be a profile 0.2 TM. Its instantiated TD must have a
+`script` and `scriptParameters` (values a script reads as `device.parameters`). A model must be a profile 1.0 TM. Its instantiated TD must have a
 stable URI `id`. Supply `THING_ID` when the TM declares that placeholder or has no `id`.
 The deployment device ID selects management operations; the TD ID identifies the
 Thing; Unit ID selects the device in Modbus requests. A device's TD ID cannot

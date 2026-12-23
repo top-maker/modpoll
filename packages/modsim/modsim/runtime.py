@@ -17,7 +17,7 @@ _LOG = logging.getLogger(__name__)
 
 
 class Device:
-    """Property API for profile 0.2 wire mappings.
+    """Property API for executable profile wire mappings.
 
     Internal updates can change read-only measurements; Modbus writes cannot.
     Hooks are synchronous and must not block. Each instance has its own module.

@@ -1,6 +1,6 @@
 # Examples
 
-- `modsim.tm.json`: the canonical 0.2 Thing Model used by CLI examples; four
+- `modsim.tm.json`: the canonical 1.0 Thing Model used by CLI examples; four
   explicit blocks and 37 properties.
 - `modsim.generated.td.json`: its generated local TCP instance for the same
   blocks and properties.

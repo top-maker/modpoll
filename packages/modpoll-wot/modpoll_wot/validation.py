@@ -23,7 +23,7 @@ def _validator(kind):
     names = {
         "tm": "tm-1.1.json",
         "td": "td-1.1.json",
-        "acquisition-0.2": "acquisition-0.2.json",
+        "acquisition": "acquisition-1.0.json",
         "modbus": "modbus-binding.json",
     }
     if kind not in names:
@@ -65,7 +65,7 @@ def validate_standard(document, *, kind):
 
 def validate_extension(document):
     """Validate the single supported executable extension schema."""
-    _validate(document, "acquisition-0.2")
+    _validate(document, "acquisition")
 
 
 def validate_modbus(document):

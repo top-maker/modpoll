@@ -46,6 +46,26 @@ def test_verified_inputs_and_no_partial_write_on_bad_hash(tmp_path):
     assert not (tmp_path / "bad").exists()
 
 
+def test_profile_0_2_identifiers_are_replaced_only_after_the_hash_check(tmp_path):
+    payload = (
+        b'{"@context": [{"modpoll": "https://top-maker.github.io/modpoll/vocab/wot-modbus#"}],'
+        b' "modpoll:version": "0.2", "title": "0.2"}'
+    )
+    lock = {
+        "repository": "example/models",
+        "revision": "1" * 40,
+        "files": {"model.tm.json": hashlib.sha256(payload).hexdigest()},
+    }
+    path = tmp_path / "source.yaml"
+    path.write_text(yaml.safe_dump(lock))
+    with patch.object(fetch_models, "urlopen", return_value=Response(payload)):
+        fetch_models.fetch(path, tmp_path / "out")
+    assert (tmp_path / "out/model.tm.json").read_bytes() == (
+        b'{"@context": [{"modpoll": "https://w3id.org/modpoll/vocab#"}],'
+        b' "modpoll:version": "1.0", "title": "0.2"}'
+    )
+
+
 @pytest.mark.parametrize(
     "revision,name",
     [("main", "model.tm.json"), ("1" * 40, "../escape"), ("1" * 40, "/absolute")],

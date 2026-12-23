@@ -27,7 +27,7 @@ def get_parser() -> argparse.ArgumentParser:
     sources = parser.add_mutually_exclusive_group()
     sources.add_argument(
         "--config",
-        help="Profile 0.2 TM/TD local path, HTTPS URL, or modiohub:<id>@<version> for a custom Thing Model in your ModioHub Workspace",
+        help="Profile 1.0 TM/TD local path, HTTPS URL, or modiohub:<id>@<version> for a custom Thing Model in your ModioHub Workspace",
     )
     parser.add_argument(
         "--data",

@@ -54,7 +54,7 @@ class Codec:
             raise ValueError(f"{self.name}: non-finite value")
 
     def ordered(self, payload: bytes) -> bytes:
-        # This involution matches the profile 0.2 consumer semantics. Legacy
+        # This involution matches the executable profile consumer semantics. Legacy
         # packed bit payloads ignore word order; packed strings ignore both.
         if self.bits and self.dtype.startswith("string"):
             return payload
