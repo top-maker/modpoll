@@ -185,6 +185,7 @@ def _finish_report(args, handler):
         return False
     lines = [
         *verification.failure_lines(handler),
+        verification.unjudged_line(args, report),
         *verification.identity_lines(handler, report),
         *verification.channel_lines(handler, report),
         verification.summary(report),

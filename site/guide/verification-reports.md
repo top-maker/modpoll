@@ -24,12 +24,13 @@ Neither level verifies the whole Thing Model.
 
 | Thing Model | `modpoll --report` reads |
 | --- | --- |
-| A readable point has a [reading tag](../reference/modpoll-wot/profile.md) | The tagged readable points and the identity points, whatever the size of the model. Of a group of numbered readings, only the lowest number |
+| A readable point has a [reading tag](../reference/modpoll-wot/profile.md#reading-tags) | The tagged readable points and the identity points, whatever the size of the model. Of a group of numbered readings, only the lowest number |
 | No tag, at most 32 readable points | All of them |
 | No tag, more than 32 readable points | Nothing. modpoll shows how to name points and stops |
 
 `--points NAME,...` names the points of any model instead: property names of the Thing Model, separated by commas.
-Identity points are always added. A report holds at most 32 points; a larger choice, an unknown name or a point that
+A point whose name contains a comma cannot be chosen
+there. Identity points are always added. A report holds at most 32 points; a larger choice, an unknown name or a point that
 cannot be read stops modpoll before anything is read. This choice is the behaviour of the tool, not part of the
 Thing Model format, and may change in a minor version.
 
@@ -65,7 +66,8 @@ read, and the report records `match` or `mismatch` and the constant of the Thing
 ## Confirm values
 
 On a terminal, modpoll lists the values it read and asks which points agreed and which were wrong. Answer with
-property names from the list, separated by commas. An empty answer changes nothing:
+property names from the list, separated by commas, so a point whose name contains a comma cannot be chosen at
+these questions. An empty answer changes nothing:
 
 ```text
 Values read:
@@ -82,7 +84,8 @@ The same is possible with options, which also work without a terminal:
 modpoll --config meter.tm.json --tcp 192.168.1.20 --report report.json --confirm voltage_l1 --reject current_l1
 ```
 
-Only a point that was read successfully can be named, and not with both options. `--yes` confirms no value. The
+A point cannot be named with both options. When the read of a named point fails, the report is still written
+with that point `unchecked`, modpoll says that it was not judged, and the exit code is 1. `--yes` confirms no value. The
 former `--confirm all` is removed: name each point you compared.
 
 When a read fails, modpoll lists each failed block as the device answered it, without guessing why:
@@ -90,8 +93,15 @@ When a read fails, modpoll lists each failed block as the device answered it, wi
 ```text
 Group 3 of 8 (holding registers 40-59): exception code 02 (illegal data address).
 Group 5 of 8 (input registers 0-59): no response.
-Groups 6-8 of 8: not tried.
 21 of 32 points in the report were read.
+```
+
+When a block gets no response before the device has answered anything, the remaining blocks are not tried:
+
+```text
+Group 1 of 8 (holding registers 0-19): no response.
+Groups 2-8 of 8: not tried.
+0 of 32 points in the report were read.
 ```
 
 ## Upload to ModioHub

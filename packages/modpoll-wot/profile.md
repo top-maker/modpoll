@@ -175,7 +175,7 @@ UTF-8 JSON: no whitespace between tokens, and characters written as themselves u
 Languages can write the same number differently (`1e16`), so stay clear of the limit when remarks hold numbers.
 
 The checks of the whole document come first and also apply inside this object: valid JSON without duplicate
-keys, at most 64 levels of nesting, and at most 1 MiB.
+keys, no number outside the range of a double (about ±1.8e308), at most 64 levels of nesting, and at most 1 MiB.
 
 ## Reading tags
 
@@ -533,6 +533,7 @@ A report that is not valid is refused. A Thing Model then fits the report when:
 
 If several Thing Models fit, the one with the SHA-256 in the report is returned, or else the first. If none
 fits, `ReportError` gives the reason for each. A report is never checked against two Thing Models together.
+A Thing Model that is not valid for this version does not fit, and its problem is its reason.
 Nothing else is checked: the product named in the report, its source and its model fingerprint do not decide.
 Choosing the product when the report names none stays with the caller.
 

@@ -35,11 +35,39 @@ def _invalid_number(value):
     raise AcquisitionError(f"invalid JSON number: {value}")
 
 
+def _check_number(value):
+    """Refuse a number, given as a value or as JSON text, that no double can hold."""
+    try:
+        finite = math.isfinite(float(value))
+    except OverflowError:
+        finite = False
+    if not finite:
+        raise AcquisitionError("JSON number outside the range of a double")
+
+
+def _parsed(convert):
+    def parse(text):
+        # Checked on the text: int() has its own limit on the number of digits.
+        _check_number(text)
+        return convert(text)
+
+    return parse
+
+
+# json.loads arguments that every reader of a document uses.
+JSON_HOOKS = {
+    "object_pairs_hook": _pairs,
+    "parse_constant": _invalid_number,
+    "parse_int": _parsed(int),
+    "parse_float": _parsed(float),
+}
+
+
 def _check_depth(value, depth=0):
     if depth > MAX_DEPTH:
         raise AcquisitionError(f"JSON nesting exceeds {MAX_DEPTH}")
-    if isinstance(value, float) and not math.isfinite(value):
-        raise AcquisitionError("non-finite JSON number")
+    if isinstance(value, (int, float)):
+        _check_number(value)
     if isinstance(value, dict):
         for item in value.values():
             _check_depth(item, depth + 1)
@@ -81,9 +109,7 @@ def _loads_document(payload):
         > MAX_BYTES
     ):
         raise AcquisitionError("configuration exceeds 1 MiB")
-    document = json.loads(
-        payload, object_pairs_hook=_pairs, parse_constant=_invalid_number
-    )
+    document = json.loads(payload, **JSON_HOOKS)
     _check_depth(document)
     return document
 

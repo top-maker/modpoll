@@ -240,25 +240,25 @@ def test_report_goes_to_standard_output_with_dash(monkeypatch, tmp_path, capsys)
     assert json.loads(out[out.index("{") : out.rindex("}") + 1])["reportVersion"] == 6
 
 
-def test_a_point_that_was_not_read_cannot_be_judged(monkeypatch, tmp_path):
+@pytest.mark.parametrize("option", ["--confirm", "--reject"])
+def test_a_point_that_was_not_read_is_reported_and_not_judged(
+    option, monkeypatch, tmp_path, capsys
+):
     path = write_model(tmp_path, three_group_model())
+    target = tmp_path / "r.json"
     with pytest.raises(SystemExit) as exit_info:
         run_app(
             monkeypatch,
-            [
-                "-f",
-                str(path),
-                "--tcp",
-                "x",
-                "--report",
-                str(tmp_path / "r.json"),
-                "--confirm",
-                "refused",
-            ],
+            ["-f", str(path), "--tcp", "x", "--report", str(target), option, "refused"],
             FakeClient(),
         )
     assert exit_info.value.code == 1
-    assert not (tmp_path / "r.json").exists()
+    points = {p["property"]: p for p in json.loads(target.read_text())["points"]}
+    assert points["refused"]["read"] == "exception"
+    assert points["refused"]["expected"] == "unchecked"
+    out = capsys.readouterr().out
+    assert "Not judged, because not read: refused." in out
+    assert "exception code 02" in out
 
 
 @pytest.mark.parametrize(

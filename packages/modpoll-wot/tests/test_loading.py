@@ -177,6 +177,20 @@ class JsonBoundaryTests(unittest.TestCase):
                 with self.assertRaisesRegex(AcquisitionError, "remote-model"):
                     loads_model(payload, source="remote-model")
 
+    def test_numbers_outside_the_range_of_a_double_are_refused(self):
+        from modpoll_wot import parse_parameters
+
+        rule = "number outside the range of a double"
+        for number in ("1e999", "-1e999", "1" + "0" * 400, "-" + "9" * 5000):
+            text = '{"modpoll:info": {"n": [%s]}}' % number
+            with self.subTest(number=number[:10]):
+                with self.assertRaisesRegex(AcquisitionError, rule):
+                    loads_model(text)
+                with self.assertRaisesRegex(AcquisitionError, rule):
+                    parse_parameters([f"n={number}"])
+        with self.assertRaisesRegex(AcquisitionError, rule):
+            parse_model({"modpoll:info": {"n": 10**400}})
+
     def test_all_execution_entries_reject_invalid_unit_id(self):
         from modpoll_wot import instantiate, export_td
 

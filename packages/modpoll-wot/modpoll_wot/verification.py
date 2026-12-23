@@ -267,7 +267,10 @@ def _entries_by_point(report, prints):
 
 def _refusal(report, model):
     """Return why a report does not fit a Thing Model, or None."""
-    prints = point_fingerprints(model)
+    try:
+        prints = point_fingerprints(model)
+    except (ValueError, RecursionError) as exc:
+        return f"not a valid Thing Model: {exc}"
     known = set(prints.values())
     for entry in report["points"]:
         if entry["fingerprint"] not in known:
