@@ -1,5 +1,6 @@
 """Point fingerprints and hardware verification reports."""
 
+from dataclasses import dataclass
 from datetime import date
 from functools import lru_cache
 from hashlib import sha256
@@ -230,3 +231,101 @@ def validate_report(report, *, model: bytes | None = None):
             raise ReportError(
                 f"/points/{index}/const: is not the const of {point['property']}"
             )
+
+
+@dataclass(frozen=True)
+class ReportCheck:
+    """What a report verifies of the Thing Model that it fits.
+
+    ``model`` is that Thing Model, as given. ``verified`` of its ``readings``
+    common readings are verified, ``points`` is the number of its readable
+    points, and ``rejected`` names the points whose value the user rejected.
+    Names and numbers are those of ``model``, not of the report.
+    """
+
+    model: bytes
+    verified: int
+    readings: int
+    points: int
+    rejected: tuple[str, ...]
+
+
+def _entries_by_point(report, prints):
+    """Return the report entries that each readable point of a model is read by.
+
+    Entries and points are matched by fingerprint: names are the reporter's. An
+    entry whose name is a point of the model with that fingerprint belongs to it,
+    so two points with one mapping keep their own entries.
+    """
+    own, shared = {}, {}
+    for entry in report["points"]:
+        if prints.get(entry["property"]) == entry["fingerprint"]:
+            own[entry["property"]] = [entry]
+        shared.setdefault(entry["fingerprint"], []).append(entry)
+    return {name: own.get(name) or shared.get(prints[name], []) for name in prints}
+
+
+def _refusal(report, model):
+    """Return why a report does not fit a Thing Model, or None."""
+    prints = point_fingerprints(model)
+    known = set(prints.values())
+    for entry in report["points"]:
+        if entry["fingerprint"] not in known:
+            return f"no point for report point {entry['property']}"
+    entries = _entries_by_point(report, prints)
+    for name, const in identity_constants(model).items():
+        if not entries[name]:
+            return f"identity point {name} is not in the report"
+        compared = [entry for entry in entries[name] if "identity" in entry]
+        if not compared or any(entry["identity"] != "match" for entry in compared):
+            return f"identity point {name} has no match"
+        if any(identity_result(const, e["const"]) != "match" for e in compared):
+            return f"identity point {name} was compared with another const"
+    return None
+
+
+def check_report(report, models) -> ReportCheck:
+    """Compare a verification report with the Thing Models of one product.
+
+    ``models`` holds the exact bytes of each Thing Model, the default one first.
+    A model fits when it has every fingerprint of the report and each of its
+    identity points is in the report with ``match`` and the same ``const``. Of
+    several, the one with the report's SHA-256 is taken, or else the first.
+    Raise ``ReportError`` with the reason when the report is invalid or fits none.
+
+    The result does not prove anything about a point that the report does not
+    list, nor that a device was read.
+    """
+    validate_report(report)
+    models = list(models)
+    if not models:
+        raise ReportError("no Thing Model to compare the report with")
+    reasons = [_refusal(report, model) for model in models]
+    fitting = [model for model, reason in zip(models, reasons) if reason is None]
+    if not fitting:
+        raise ReportError(
+            "no Thing Model fits the report: "
+            + "; ".join(f"models[{i}]: {reason}" for i, reason in enumerate(reasons))
+        )
+    model = next(
+        (m for m in fitting if sha256(m).hexdigest() == report["model"]["sha256"]),
+        fitting[0],
+    )
+    prints = point_fingerprints(model)
+    entries = _entries_by_point(report, prints)
+    rejected = tuple(
+        name
+        for name in prints
+        if any(entry["expected"] == "rejected" for entry in entries[name])
+    )
+    # A reading, or the numbered readings of one group, with the points that hold it.
+    readings = {}
+    for name, tag in reading_tags(model).items():
+        key = (tag.group is not None, tag.group or tag.reading)
+        readings.setdefault(key, []).append(name)
+    verified = sum(
+        any(entry["read"] == "ok" for name in names for entry in entries[name])
+        and not any(name in rejected for name in names)
+        for names in readings.values()
+    )
+    return ReportCheck(model, verified, len(readings), len(prints), rejected)
