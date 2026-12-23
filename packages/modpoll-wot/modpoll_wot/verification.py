@@ -1,7 +1,6 @@
 """Point fingerprints and hardware verification reports."""
 
 from datetime import date
-from decimal import Decimal
 from functools import lru_cache
 from hashlib import sha256
 from importlib.resources import files
@@ -9,7 +8,7 @@ import json
 
 from jsonschema import Draft202012Validator
 
-from .acquisition import AcquisitionError
+from .acquisition import AcquisitionError, multiplier_text
 from .loading import _loads_document
 from .profile import instantiate
 from .readings import ReadingTag, parse_reading_tags
@@ -39,11 +38,6 @@ def _document(model):
     return model
 
 
-def _decimal_string(value):
-    number = Decimal(str(value)).normalize()
-    return "0" if number == 0 else format(number, "f")
-
-
 def _readable_form(prop):
     for form in prop["forms"]:
         ops = form["op"] if isinstance(form["op"], list) else [form["op"]]
@@ -71,7 +65,7 @@ def canonical_point(prop):
         if key in form:
             point[key] = form[key]
     if "modpoll:multiplier" in point:
-        point["modpoll:multiplier"] = _decimal_string(point["modpoll:multiplier"])
+        point["modpoll:multiplier"] = multiplier_text(point["modpoll:multiplier"])
     if raw == "xsd:string":
         bits = form["modv:entity"] in ("Coil", "DiscreteInput")
         quantity = form["modv:quantity"]

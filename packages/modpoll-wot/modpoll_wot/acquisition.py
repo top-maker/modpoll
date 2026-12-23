@@ -1,9 +1,8 @@
 """Execution plan types and member validation of the executable profile."""
 
 from dataclasses import dataclass
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal
 import re
-import math
 
 
 # The identifiers of the executable profile: the value of modpoll:version and the address
@@ -33,6 +32,7 @@ WIDTHS = {
     "uint64": 4,
     "float64": 4,
     "bool": 1,
+    # The CSV loader of modpoll still has these two; the profile does not.
     "bool8": 1,
     "bool16": 2,
 }
@@ -77,6 +77,52 @@ def type_width(dtype, *, bit_table=False):
         length = int(dtype[6:])
         return length if bit_table else (length + 1) // 2
     raise AcquisitionError(f"unsupported data type: {dtype}")
+
+
+MULTIPLIER = re.compile(r"([+-]?)([0-9]*)(?:\.([0-9]*))?(?:[eE]([+-]?[0-9]+))?")
+MAX_MULTIPLIER_NUMBER = 2**53 - 1
+MAX_MULTIPLIER_DIGITS = 15
+MAX_MULTIPLIER_EXPONENT = 30
+
+
+def multiplier_text(value):
+    """Return the canonical plain decimal of a multiplier, or refuse the value.
+
+    Works on the digits as written, so no float or decimal context can round them.
+    """
+    if not isinstance(value, str):
+        if abs(value) > MAX_MULTIPLIER_NUMBER:
+            raise AcquisitionError(
+                "a JSON number may be at most 2^53 - 1; write it as a decimal string"
+            )
+        # The shortest decimal that gives the same double, as in JavaScript.
+        value = str(value)
+    match = MULTIPLIER.fullmatch(value)
+    if match is None or not (match[2] or match[3]):
+        raise AcquisitionError("expected a decimal number")
+    sign, whole, fraction, power = match.groups(default="")
+    written = (whole + fraction).lstrip("0")
+    digits = written.rstrip("0")
+    if not digits:
+        return "0"
+    if len(digits) > MAX_MULTIPLIER_DIGITS:
+        raise AcquisitionError(
+            f"more than {MAX_MULTIPLIER_DIGITS} significant digits"
+        )
+    limit = MAX_MULTIPLIER_EXPONENT
+    # Ten digits of an exponent are enough: a document has at most 2^20 bytes to balance them.
+    exponent = int(power.lstrip("+-0")[:10] or "0") * (-1 if power[:1] == "-" else 1)
+    # The value is 0.<digits> times ten to the power of point.
+    point = exponent + len(written) - len(fraction)
+    if not (-limit < point <= limit or (point == limit + 1 and digits == "1")):
+        raise AcquisitionError(f"expected zero or a magnitude from 1e-{limit} to 1e{limit}")
+    if point <= 0:
+        text = "0." + "0" * -point + digits
+    elif point >= len(digits):
+        text = digits.ljust(point, "0")
+    else:
+        text = f"{digits[:point]}.{digits[point:]}"
+    return "-" + text if sign == "-" else text
 
 
 def _schema_type(prop, dtype, bit, multiplier, path):
@@ -126,12 +172,7 @@ def validate_member(
     if entity in ("DiscreteInput", "InputRegister") and writable:
         raise AcquisitionError(f"{path}: read-only table requires readOnly")
     if multiplier is not None:
-        try:
-            multiplier = Decimal(str(multiplier))
-        except InvalidOperation as exc:
-            raise AcquisitionError(f"{path}: invalid multiplier") from exc
-        if not multiplier.is_finite() or not math.isfinite(float(multiplier)):
-            raise AcquisitionError(f"{path}: non-finite multiplier")
+        multiplier = Decimal(multiplier_text(multiplier))
     if not scalar:
         _schema_type(prop, dtype, bit, multiplier, path)
     return Member(

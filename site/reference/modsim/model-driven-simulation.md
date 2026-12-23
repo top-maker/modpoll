@@ -23,8 +23,7 @@ model. JSON-LD context URLs are vocabulary identifiers, not execution sources.
 
 The configured runtime supports profile 1.0 integer types (16/32/64-bit,
 signed/unsigned), IEEE float16/32/64, fixed-capacity UTF-8 strings, register and
-physical scalar booleans, physical boolean arrays, legacy register bool/bool8/
-bool16 arrays, register bit selectors and explicit legacy-MSB packed bit payloads.
+physical scalar booleans, physical boolean arrays, register bit selectors and explicit legacy-MSB packed bit payloads.
 Byte and word ordering follow the shared contract; legacy packed bit numeric
 payloads ignore word ordering, and packed strings ignore both, matching Modpoll.
 
@@ -40,8 +39,7 @@ Complex constraints may require an explicit initial value/default/enum.
 
 Strings must fit their UTF-8 byte capacity, use zero padding and cannot end in
 NUL (consumers strip trailing NULs). Physical bit arrays have their declared
-length. Legacy register bool arrays retain the consumer's byte/LSB layout and
-preserve unused padding. No engineering-unit conversion is guessed for raw ADAM
+length. No engineering-unit conversion is guessed for raw ADAM
 channels. Profile 1.0 is required; the unconfigured demonstration is unchanged.
 
 ## Managed deployments

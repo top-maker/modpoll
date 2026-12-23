@@ -27,7 +27,7 @@ def raw_form(dtype, address, *, quantity=None, entity="HoldingRegister", bit=Non
         raw_type, width = "xsd:unsignedShort", 1
         form["modpoll:bit"] = bit
     else:
-        raw_type, width = "xsd:hexBinary", 2 if dtype == "bool16" else 1
+        raw_type, width = "xsd:hexBinary", 1
         form["modpoll:codec"] = dtype
     form.update(
         {

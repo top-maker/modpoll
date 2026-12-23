@@ -81,7 +81,7 @@ run = "uv run --locked --no-sync python scripts/run_tests.py"
 # main and in each release workflow before publishing (AGENTS.md).
 [tasks.check]
 description = "Fast core gate (commit hook, before merging into v2): lockfile, lint and formatting, file hygiene, working-tree secret scan, Compose config and the core offline tests"
-depends = ["modpoll:check", "modsim:check", "wot:test"]
+depends = ["modpoll:check", "modsim:check", "wot:test", "wot:multipliers"]
 run = """
 #!/usr/bin/env bash
 set -euo pipefail
@@ -329,6 +329,10 @@ run = "uv sync --locked --inexact --group dev --package modpoll-wot"
 description = "Run the modpoll-wot source test suite with coverage"
 run = "uv run --locked --no-sync --directory packages/modpoll-wot pytest -q --cov"
 
+[tasks."wot:multipliers"]
+description = "Compute the multiplier cases of the shared fingerprint vectors in JavaScript, without the Python package"
+run = "node packages/modpoll-wot/tests/check-multipliers.mjs"
+
 [tasks."wot:clean"]
 description = "Remove modpoll-wot build artifacts"
 run = "rm -rf packages/modpoll-wot/dist"
@@ -338,8 +342,8 @@ description = "Build modpoll-wot wheel and sdist into packages/modpoll-wot/dist/
 run = "uv build --no-sources --clear --package modpoll-wot --out-dir packages/modpoll-wot/dist"
 
 [tasks."wot:check"]
-description = "Lint modpoll-wot, run its tests, build its distributions, and smoke-test the installed wheel"
-depends = ["wot:test", "wot:build"]
+description = "Lint modpoll-wot, run its tests and the JavaScript multiplier check, build its distributions, and smoke-test the installed wheel"
+depends = ["wot:test", "wot:multipliers", "wot:build"]
 run = """
 #!/usr/bin/env bash
 set -euo pipefail

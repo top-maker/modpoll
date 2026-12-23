@@ -167,10 +167,7 @@
                 },
                 "modpoll:codec": {
                   "enum": [
-                    "float16",
-                    "bool",
-                    "bool8",
-                    "bool16"
+                    "float16"
                   ]
                 },
                 "modpoll:byteLength": {

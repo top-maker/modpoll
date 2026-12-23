@@ -1,0 +1,132 @@
+{
+  "model": "edge-cases.tm.json",
+  "version": "pf1+mf1",
+  "fingerprint": "mf1:d978343454069e769c873d1fac607ec2807bf6258ccae5198b30b220bfc04fff",
+  "points": {
+    "boolean_coil": {
+      "canonical": "{\"modv:address\":0,\"modv:entity\":\"Coil\",\"modv:mostSignificantByte\":true,\"modv:mostSignificantWord\":true,\"modv:quantity\":1,\"modv:type\":\"xsd:boolean\",\"type\":\"boolean\"}",
+      "fingerprint": "pf1:7a1d114b9bc40fb7885b2ce9308ad0dabf642e2aaab2298ee9c180cd2582ac04"
+    },
+    "boolean_discrete_input": {
+      "canonical": "{\"modv:address\":0,\"modv:entity\":\"DiscreteInput\",\"modv:mostSignificantByte\":true,\"modv:mostSignificantWord\":true,\"modv:quantity\":1,\"modv:type\":\"xsd:boolean\",\"type\":\"boolean\"}",
+      "fingerprint": "pf1:2b3b6093820a2087995100e276f5072b83208eb74a81411539a564d9e5b00472"
+    },
+    "boolean_register": {
+      "canonical": "{\"modv:address\":0,\"modv:entity\":\"HoldingRegister\",\"modv:mostSignificantByte\":true,\"modv:mostSignificantWord\":true,\"modv:quantity\":1,\"modv:type\":\"xsd:boolean\",\"type\":\"boolean\"}",
+      "fingerprint": "pf1:28bcc89c5daf7e3e826e83deadc2a2b4145d8eb0eda0ef14c49922c98b08cf3b"
+    },
+    "write_only": null,
+    "media_plain": {
+      "canonical": "{\"modv:address\":2,\"modv:entity\":\"HoldingRegister\",\"modv:mostSignificantByte\":true,\"modv:mostSignificantWord\":true,\"modv:quantity\":2,\"modv:type\":\"xsd:unsignedInt\",\"type\":\"integer\"}",
+      "fingerprint": "pf1:969853a9e51eb2052e52d6fc3ee85de90c84f6cfd3de31130d5cb510329bed9c"
+    },
+    "media_parameters": {
+      "canonical": "{\"modv:address\":2,\"modv:entity\":\"HoldingRegister\",\"modv:mostSignificantByte\":true,\"modv:mostSignificantWord\":true,\"modv:quantity\":2,\"modv:type\":\"xsd:unsignedInt\",\"type\":\"integer\"}",
+      "fingerprint": "pf1:969853a9e51eb2052e52d6fc3ee85de90c84f6cfd3de31130d5cb510329bed9c"
+    },
+    "multiplier_negative_text": {
+      "canonical": "{\"modpoll:multiplier\":\"-0.5\",\"modv:address\":10,\"modv:entity\":\"HoldingRegister\",\"modv:mostSignificantByte\":true,\"modv:mostSignificantWord\":true,\"modv:quantity\":1,\"modv:type\":\"xsd:short\",\"type\":\"number\"}",
+      "fingerprint": "pf1:dbad23f8d720948c767dab4e80cfd746d5cdb818e31a77f796fd511c8a7c0526"
+    },
+    "multiplier_negative_number": {
+      "canonical": "{\"modpoll:multiplier\":\"-0.1\",\"modv:address\":11,\"modv:entity\":\"HoldingRegister\",\"modv:mostSignificantByte\":true,\"modv:mostSignificantWord\":true,\"modv:quantity\":1,\"modv:type\":\"xsd:short\",\"type\":\"number\"}",
+      "fingerprint": "pf1:ffb3b113d8324342c6cac7bef87d29eb296522eec2ae299cf33ca1e3f124aece"
+    },
+    "multiplier_zero_text": {
+      "canonical": "{\"modpoll:multiplier\":\"0\",\"modv:address\":12,\"modv:entity\":\"HoldingRegister\",\"modv:mostSignificantByte\":true,\"modv:mostSignificantWord\":true,\"modv:quantity\":1,\"modv:type\":\"xsd:short\",\"type\":\"number\"}",
+      "fingerprint": "pf1:2dd52442c6bc0e65dedc06f0b5254b01564dae03282cdc15841675885411e890"
+    },
+    "multiplier_zero_number": {
+      "canonical": "{\"modpoll:multiplier\":\"0\",\"modv:address\":13,\"modv:entity\":\"HoldingRegister\",\"modv:mostSignificantByte\":true,\"modv:mostSignificantWord\":true,\"modv:quantity\":1,\"modv:type\":\"xsd:short\",\"type\":\"number\"}",
+      "fingerprint": "pf1:147e928883267849a5f2e107e6ee6e3fbb586a8b7aa76e2a8a6f563af8a4dfef"
+    },
+    "multiplier_zero_negative": {
+      "canonical": "{\"modpoll:multiplier\":\"0\",\"modv:address\":14,\"modv:entity\":\"HoldingRegister\",\"modv:mostSignificantByte\":true,\"modv:mostSignificantWord\":true,\"modv:quantity\":1,\"modv:type\":\"xsd:short\",\"type\":\"number\"}",
+      "fingerprint": "pf1:af9a776e74d7e01eea6c660cb5c5c9473805bad0e77fe560d5192e6a4f9d097b"
+    },
+    "multiplier_zero_exponent": {
+      "canonical": "{\"modpoll:multiplier\":\"0\",\"modv:address\":15,\"modv:entity\":\"HoldingRegister\",\"modv:mostSignificantByte\":true,\"modv:mostSignificantWord\":true,\"modv:quantity\":1,\"modv:type\":\"xsd:short\",\"type\":\"number\"}",
+      "fingerprint": "pf1:b3d5984b206d6656eb61fed71b6886b60b15653997909b2a9eb89d88cac69170"
+    },
+    "multiplier_exponent_small": {
+      "canonical": "{\"modpoll:multiplier\":\"0.0015\",\"modv:address\":16,\"modv:entity\":\"HoldingRegister\",\"modv:mostSignificantByte\":true,\"modv:mostSignificantWord\":true,\"modv:quantity\":1,\"modv:type\":\"xsd:short\",\"type\":\"number\"}",
+      "fingerprint": "pf1:0620de6161d069999f8c329057f5555a69fda602e7330a2a437ef9a3e48ff0e5"
+    },
+    "multiplier_exponent_large": {
+      "canonical": "{\"modpoll:multiplier\":\"250\",\"modv:address\":17,\"modv:entity\":\"HoldingRegister\",\"modv:mostSignificantByte\":true,\"modv:mostSignificantWord\":true,\"modv:quantity\":1,\"modv:type\":\"xsd:short\",\"type\":\"number\"}",
+      "fingerprint": "pf1:25b3982b6212d7c2429e07b8fcabf1069efa24391444c74847f11e197af541cf"
+    },
+    "multiplier_exponent_number": {
+      "canonical": "{\"modpoll:multiplier\":\"0.0000001\",\"modv:address\":18,\"modv:entity\":\"HoldingRegister\",\"modv:mostSignificantByte\":true,\"modv:mostSignificantWord\":true,\"modv:quantity\":1,\"modv:type\":\"xsd:short\",\"type\":\"number\"}",
+      "fingerprint": "pf1:e466e2f03058160cc9050c867d61dad293286e25ac44a816511e9dc81af10e92"
+    },
+    "multiplier_point_first": {
+      "canonical": "{\"modpoll:multiplier\":\"0.5\",\"modv:address\":19,\"modv:entity\":\"HoldingRegister\",\"modv:mostSignificantByte\":true,\"modv:mostSignificantWord\":true,\"modv:quantity\":1,\"modv:type\":\"xsd:short\",\"type\":\"number\"}",
+      "fingerprint": "pf1:26a50ab73cd9d22aac26fa8c756cc88c12ff88850345c29aa52c2df112517e66"
+    },
+    "multiplier_point_last": {
+      "canonical": "{\"modpoll:multiplier\":\"5\",\"modv:address\":20,\"modv:entity\":\"HoldingRegister\",\"modv:mostSignificantByte\":true,\"modv:mostSignificantWord\":true,\"modv:quantity\":1,\"modv:type\":\"xsd:short\",\"type\":\"number\"}",
+      "fingerprint": "pf1:2dab44657d18de85ec5dbebeee5b0cb965756c045145bc57c42e105cac9cf193"
+    },
+    "multiplier_trailing_zeros": {
+      "canonical": "{\"modpoll:multiplier\":\"100\",\"modv:address\":21,\"modv:entity\":\"HoldingRegister\",\"modv:mostSignificantByte\":true,\"modv:mostSignificantWord\":true,\"modv:quantity\":1,\"modv:type\":\"xsd:short\",\"type\":\"number\"}",
+      "fingerprint": "pf1:8b226b9b1a2d380d6e54a5a96c4fc4afaeb22117ebf5bc38b6de8863bbff9b64"
+    },
+    "multiplier_digits_15": {
+      "canonical": "{\"modpoll:multiplier\":\"123.456789012345\",\"modv:address\":22,\"modv:entity\":\"HoldingRegister\",\"modv:mostSignificantByte\":true,\"modv:mostSignificantWord\":true,\"modv:quantity\":1,\"modv:type\":\"xsd:short\",\"type\":\"number\"}",
+      "fingerprint": "pf1:155a12b364459ee1d62c3b094de2e123b1fd3d77d492beddcaf54c3dd248fbc1"
+    },
+    "multiplier_digits_15_number": {
+      "canonical": "{\"modpoll:multiplier\":\"0.123456789012345\",\"modv:address\":23,\"modv:entity\":\"HoldingRegister\",\"modv:mostSignificantByte\":true,\"modv:mostSignificantWord\":true,\"modv:quantity\":1,\"modv:type\":\"xsd:short\",\"type\":\"number\"}",
+      "fingerprint": "pf1:b842f6da297bbed0afd4b02ae1e34627b929776fc7177fee47a2f56371228d65"
+    },
+    "multiplier_digits_15_padded": {
+      "canonical": "{\"modpoll:multiplier\":\"123456789012345000\",\"modv:address\":24,\"modv:entity\":\"HoldingRegister\",\"modv:mostSignificantByte\":true,\"modv:mostSignificantWord\":true,\"modv:quantity\":1,\"modv:type\":\"xsd:short\",\"type\":\"number\"}",
+      "fingerprint": "pf1:a8d997fe37de60169c01354f9d2756adc2c1a7f03bf7ab83f96cd8dbebc67780"
+    },
+    "multiplier_number_long_literal": {
+      "canonical": "{\"modpoll:multiplier\":\"0.1\",\"modv:address\":25,\"modv:entity\":\"HoldingRegister\",\"modv:mostSignificantByte\":true,\"modv:mostSignificantWord\":true,\"modv:quantity\":1,\"modv:type\":\"xsd:short\",\"type\":\"number\"}",
+      "fingerprint": "pf1:bc978fb64c4d7dd301f379da286db43a2b67bb245b0c84c71e6c65611bb0aedc"
+    },
+    "multiplier_number_fraction_zero": {
+      "canonical": "{\"modpoll:multiplier\":\"1000\",\"modv:address\":26,\"modv:entity\":\"HoldingRegister\",\"modv:mostSignificantByte\":true,\"modv:mostSignificantWord\":true,\"modv:quantity\":1,\"modv:type\":\"xsd:short\",\"type\":\"number\"}",
+      "fingerprint": "pf1:066d4865a18335a65c8a73d7bcc0f353c25952f499297ea7f71191d862258307"
+    },
+    "multiplier_number_largest": {
+      "canonical": "{\"modpoll:multiplier\":\"9007199254740990\",\"modv:address\":27,\"modv:entity\":\"HoldingRegister\",\"modv:mostSignificantByte\":true,\"modv:mostSignificantWord\":true,\"modv:quantity\":1,\"modv:type\":\"xsd:short\",\"type\":\"number\"}",
+      "fingerprint": "pf1:0a5db4c01715be6881c8d97ca4d6f1f81e3b9d118da96bb83cc5a730c95b8dfd"
+    },
+    "multiplier_number_largest_negative": {
+      "canonical": "{\"modpoll:multiplier\":\"-9007199254740990\",\"modv:address\":28,\"modv:entity\":\"HoldingRegister\",\"modv:mostSignificantByte\":true,\"modv:mostSignificantWord\":true,\"modv:quantity\":1,\"modv:type\":\"xsd:short\",\"type\":\"number\"}",
+      "fingerprint": "pf1:33bd2ca33e2c403816d03687ff52e49841dbfd6de37dc1ea2015baba78f91a08"
+    },
+    "multiplier_largest": {
+      "canonical": "{\"modpoll:multiplier\":\"1000000000000000000000000000000\",\"modv:address\":29,\"modv:entity\":\"HoldingRegister\",\"modv:mostSignificantByte\":true,\"modv:mostSignificantWord\":true,\"modv:quantity\":1,\"modv:type\":\"xsd:short\",\"type\":\"number\"}",
+      "fingerprint": "pf1:a419332195366c806175024bdd1687cc189553b2a9e5d00e9483e7eeee8beaa1"
+    },
+    "multiplier_largest_negative": {
+      "canonical": "{\"modpoll:multiplier\":\"-1000000000000000000000000000000\",\"modv:address\":30,\"modv:entity\":\"HoldingRegister\",\"modv:mostSignificantByte\":true,\"modv:mostSignificantWord\":true,\"modv:quantity\":1,\"modv:type\":\"xsd:short\",\"type\":\"number\"}",
+      "fingerprint": "pf1:169f56cfa843e40556e25ce7f40100b8d0b048d9015bbdb4c6f659b3c497e935"
+    },
+    "multiplier_largest_15_digits": {
+      "canonical": "{\"modpoll:multiplier\":\"999999999999999000000000000000\",\"modv:address\":31,\"modv:entity\":\"HoldingRegister\",\"modv:mostSignificantByte\":true,\"modv:mostSignificantWord\":true,\"modv:quantity\":1,\"modv:type\":\"xsd:short\",\"type\":\"number\"}",
+      "fingerprint": "pf1:614a790fd9dd6346b4aacfdd1b8447ff161a4a3cdf4317d123a83040c2cb217e"
+    },
+    "multiplier_smallest": {
+      "canonical": "{\"modpoll:multiplier\":\"0.000000000000000000000000000001\",\"modv:address\":32,\"modv:entity\":\"HoldingRegister\",\"modv:mostSignificantByte\":true,\"modv:mostSignificantWord\":true,\"modv:quantity\":1,\"modv:type\":\"xsd:short\",\"type\":\"number\"}",
+      "fingerprint": "pf1:f4d27bb47121ed0bfa65c3897819a9783a60032821a9776b9eda844d9ceae5ea"
+    },
+    "multiplier_smallest_negative": {
+      "canonical": "{\"modpoll:multiplier\":\"-0.000000000000000000000000000001\",\"modv:address\":33,\"modv:entity\":\"HoldingRegister\",\"modv:mostSignificantByte\":true,\"modv:mostSignificantWord\":true,\"modv:quantity\":1,\"modv:type\":\"xsd:short\",\"type\":\"number\"}",
+      "fingerprint": "pf1:1e9ec1d0037195f9819677f53b12b827f8a2cb597d7cff1050d405ec3f669586"
+    },
+    "multiplier_smallest_number": {
+      "canonical": "{\"modpoll:multiplier\":\"0.000000000000000000000000000001\",\"modv:address\":34,\"modv:entity\":\"HoldingRegister\",\"modv:mostSignificantByte\":true,\"modv:mostSignificantWord\":true,\"modv:quantity\":1,\"modv:type\":\"xsd:short\",\"type\":\"number\"}",
+      "fingerprint": "pf1:b9ef5ff8cda74387f3bb9325c84aeb2a5922089d9eac9f246774a6f627316cd3"
+    },
+    "multiplier_smallest_15_digits": {
+      "canonical": "{\"modpoll:multiplier\":\"0.00000000000000000000000000000100000000000001\",\"modv:address\":35,\"modv:entity\":\"HoldingRegister\",\"modv:mostSignificantByte\":true,\"modv:mostSignificantWord\":true,\"modv:quantity\":1,\"modv:type\":\"xsd:short\",\"type\":\"number\"}",
+      "fingerprint": "pf1:e610323384ad8814d1709b1d58746170a5f9f24a3a501b7f01eecbd3e992b024"
+    }
+  }
+}
