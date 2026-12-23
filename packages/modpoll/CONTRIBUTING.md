@@ -94,6 +94,6 @@ Install Git and uv. `main` maintains the stable CSV release; select `v2` for WoT
 
 7. Submit a pull request against the appropriate version branch. See
    [validation](docs/validation.rst) for isolated integration tests and
-   [release process](docs/release-process.rst) for preview publishing.
+   [release process](../../docs/release-process.md) for publishing.
 
 Happy Coding!

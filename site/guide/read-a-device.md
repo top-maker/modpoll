@@ -74,6 +74,12 @@ simulation data, so modpoll logs a warning when that happens. The value is still
 The default topics use the model's `title`: `modpoll/<title>/data` for samples and `modpoll/<title>/set` for
 write commands. The publish, subscribe and diagnostics topic patterns are configurable.
 
+```{warning}
+In the current previews, connecting to a broker with `--mqtt-host` also subscribes to the set topic, so any client
+allowed to publish there can write to the device. Restrict publishing on `modpoll/+/set` in the broker's access
+control, or use a broker only trusted clients can reach.
+```
+
 Writes use literal Modbus PDU addresses and raw values. Holding-register arrays use FC16 and must contain 1–123
 unsigned 16-bit values within the address range. Malformed payloads, invalid or oversized values, ambiguous
 device names and retained messages are ignored and logged. Brokers can clear the retained flag on live

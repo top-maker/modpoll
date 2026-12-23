@@ -1,10 +1,9 @@
 # Executable profile 0.2
 
-The published Modpoll `2.0.0a2` preview uses `modpoll-wot==0.2.0a1`.
-Shared interpreter `0.2.0a3` and current development source execute only profile
-0.2; profile 0.1 must be migrated before use. Older immutable application and
-interpreter releases keep their original behavior. Package, profile and metadata
-schema versions are independent; no local-path dependency is introduced.
+modpoll and modsim read Thing Models through `modpoll-wot`, which executes only
+profile 0.2; profile 0.1 must be [migrated](https://github.com/top-maker/modpoll/blob/v2/packages/modpoll-wot/CONTRACT.md) before use. Package,
+profile and report schema versions are independent. This is a prerelease
+contract: it can still change before the first stable version.
 
 ## Source and instances
 
@@ -106,7 +105,7 @@ uv run modpoll-wot export tests/fixtures/modsim.tm.json --host 127.0.0.1 \
 uv run modpoll-wot validate /tmp/modsim-instance.td.json --profile
 ```
 
-Existing output files are never overwritten. These subcommands require shared package 0.2.0a2 or newer. The shared package supplies models/metadata, not a
+Existing output files are never overwritten. The shared package supplies models/metadata, not a
 Modbus client/server, scheduler or MQTT service.
 
 ## Shared TD and binary media parameters
@@ -145,20 +144,12 @@ and runs the Modpoll and Modsim test suites against the built wheel. The
 node-wot interoperability gate remains in Modpoll and runs against its pinned
 release.
 
-## Promotion order
+## Reference fixture
 
 The canonical tests/fixtures/modsim.tm.json is the four-block/37-property source; generated TDs are
 artifacts. Tests cover
 value/request equivalence, mixed orders, aliases, holes, UTF-8 byte capacities,
 physical bit offsets, parameters and external read/write round trips.
-
-Pass source and installed-wheel checks, publish the immutable shared package via
-this repository's release workflow, verify registry installation, then independently update
-consumer exact pins and CI. Project versions need not match. Until producer-first
-publication completes, no consumer requires an unpublished version or local path.
-The modsim TD runtime and platform lifecycle remain separate implementation tasks;
-this contract does not claim those applications are implemented.
-
 
 ### Point tables
 

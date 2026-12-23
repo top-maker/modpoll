@@ -1,6 +1,6 @@
 # Executable configuration contract 0.2
 
-Current development source executes only documents declaring
+modpoll-wot executes only documents declaring
 `"modpoll:version": "0.2"`. Profile 0.1, missing versions and unknown versions
 are rejected by model loading, instantiation, export and executable validation.
 Standard-only TM/TD schema validation is separate and does not promise execution.
@@ -26,12 +26,37 @@ been removed. Shared member/type checks validate profile 0.2 directly. The
 37-property example and independent vectors continue to cover values, requests,
 access rules, aliases, ordering and conversions.
 
-This source change does not rewrite existing release artifacts or the exact
-registry dependencies of consumers. Before release, allocate a new immutable
-shared-package version, test independent installation and consumer interoperability,
-publish the producer first, and only then change consumer pins. Package version
-and executable profile version are distinct. Existing profile 0.2 semantics are
-preserved; removing the older executable input does not redefine profile 0.2.
+Package version and executable profile version are distinct. Existing profile
+0.2 semantics are preserved; removing the older executable input does not
+redefine profile 0.2.
+
+## Version 0.7.0a4
+
+Version 0.7.0a4 publishes [rejection vectors](profile.md#rejection-vectors) for
+implementations that accept Thing Models without this package.
+
+## Version 0.7.0a2
+
+Version 0.7.0a2 adds verification report schema 5 with the per-point
+[`identity` result](profile.md#identity-points), `identity_constants` and
+`identity_result`. Schemas 3 and 4 remain valid. `const` does not contribute to
+fingerprints, so existing fingerprints and reports keep their meaning.
+
+## Version 0.7.0a1
+
+Version 0.7.0a1 types the top-level Python interface and requires calendar
+dates in verification reports.
+
+## Version 0.6.0a1
+
+Version 0.6.0a1 adds verification report schema 4, in which `product` is
+optional: the receiving service resolves the product from the model
+fingerprint. Schema 3 reports remain valid.
+
+## Version 0.5.0a1
+
+Version 0.5.0a1 defines the shared credentials file and `modiohub:<id>@<version>`
+references; see [tool sessions](profile.md#tool-sessions-and-workspace-references).
 
 ## Version 0.4.0a1
 
