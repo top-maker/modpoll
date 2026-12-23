@@ -12,6 +12,7 @@ jobs:
   release-please:
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/create-github-app-token@v1
         id: app-token
         with:
@@ -21,3 +22,12 @@ jobs:
         with:
           token: ${{ steps.app-token.outputs.token }}
           release-type: python
+      # GitHub marks a new release as "Latest" and the action has no input to
+      # prevent it, so hand the mark back to the newest stable 2.x release.
+      - name: Keep GitHub "Latest" on 2.x
+        if: ${{ !cancelled() && steps.app-token.outcome == 'success' }}
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+        run: |
+          tag=$(python3 .github/scripts/release_image_tags.py --latest-2x)
+          if [[ -n "$tag" ]]; then gh release edit "$tag" --latest; fi

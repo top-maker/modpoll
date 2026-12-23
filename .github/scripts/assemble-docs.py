@@ -43,7 +43,8 @@ def assemble(build, site, line, *, root=False, vocab=None):
         copy_contents(build, site)
     if vocab:
         copy_contents(vocab, site / "vocab")
-    for page in site.rglob("*.html"):
+    # Without the root, the other pages may belong to a newer release line.
+    for page in (site if root else destination).rglob("*.html"):
         if ".git" in page.parts:
             continue
         html = page.read_text()

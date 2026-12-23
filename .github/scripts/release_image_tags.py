@@ -14,17 +14,35 @@ def parse_version(tag):
     return tuple(map(int, match.groups())) if match else None
 
 
+def published_tags(releases):
+    return [
+        release.get("tag_name", "")
+        for release in releases
+        if not (release.get("draft") or release.get("prerelease"))
+    ]
+
+
+def stable_2x(releases):
+    """Map version to tag for the stable modpoll 2.x releases."""
+    found = {}
+    for tag in published_tags(releases):
+        if tag.startswith("modpoll-v2."):
+            version = parse_version(tag[len("modpoll-v") :])
+            if version is not None:
+                found[version] = tag
+    return found
+
+
+def newest_stable_2x(releases):
+    found = stable_2x(releases)
+    return found[max(found)] if found else None
+
+
 def select_tags(tag, releases):
     version = parse_version(tag)
     if version is None:
         raise ValueError("release tag must be a stable semantic version")
-    versions = []
-    for release in releases:
-        if release.get("draft") or release.get("prerelease"):
-            continue
-        candidate = parse_version(release.get("tag_name", ""))
-        if candidate is not None:
-            versions.append(candidate)
+    versions = [v for v in map(parse_version, published_tags(releases)) if v]
     if version not in versions:
         raise ValueError("release tag is not a published stable GitHub release")
     tags = ["%d.%d.%d" % version]
@@ -32,7 +50,7 @@ def select_tags(tag, releases):
         tags.append(str(version[0]))
     if version == max(v for v in versions if v[:2] == version[:2]):
         tags.append("%d.%d" % version[:2])
-    is_latest = version == max(versions)
+    is_latest = version == max(versions + list(stable_2x(releases)))
     if is_latest:
         tags.append("latest")
     return tags, is_latest
@@ -61,7 +79,12 @@ def fetch_releases():
     raise ValueError("too many release pages to choose tags safely")
 
 
-def main():
+def main(argv=()):
+    if list(argv) == ["--latest-2x"]:
+        tag = newest_stable_2x(fetch_releases())
+        if tag:
+            print(tag)
+        return
     tags, is_latest = select_tags(os.environ["TAG"], fetch_releases())
     image = "%s/%s/%s" % (
         os.environ["DOCKER_REGISTRY"],
@@ -79,7 +102,7 @@ def main():
 
 if __name__ == "__main__":
     try:
-        main()
+        main(sys.argv[1:])
     except Exception as exc:
         print("Cannot select release image tags: %s" % exc, file=sys.stderr)
         sys.exit(1)

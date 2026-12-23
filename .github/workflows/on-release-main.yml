@@ -10,7 +10,8 @@ concurrency:
 
 jobs:
   build-and-publish-pypi:
-    if: github.event.release.prerelease == false
+    # Component tags such as modpoll-v2.0.0 are released by their own flow.
+    if: github.event.release.prerelease == false && !contains(github.event.release.tag_name, '-v')
     runs-on: ubuntu-latest
     permissions:
       contents: write

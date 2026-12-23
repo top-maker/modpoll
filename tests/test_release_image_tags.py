@@ -120,3 +120,45 @@ def test_release_selection_emits_image_names_and_latest_flag(
         "registry.example/team/modpoll:1.2",
     ]
     assert output.read_text() == "latest=false\ndocs=true\n"
+
+
+def release(tag, **flags):
+    return {"tag_name": tag, "draft": False, "prerelease": False, **flags}
+
+
+def test_published_stable_2x_keeps_latest_away_from_1x():
+    data = releases("1.6.2", "1.6.3") + [release("modpoll-v2.0.0")]
+    assert tags.select_tags("v1.6.3", data) == (["1.6.3", "1", "1.6"], False)
+
+
+def test_2x_previews_drafts_and_other_packages_change_nothing():
+    data = releases("1.6.2", "1.6.3") + [
+        release("modpoll-v2.0.0a15", prerelease=True),
+        release("modpoll-v2.0.0b1"),
+        release("modpoll-v2.0.0", draft=True),
+        release("modpoll-wot-v2.0.0"),
+        release("modsim-v2.0.0"),
+    ]
+    assert tags.select_tags("v1.6.3", data) == (
+        ["1.6.3", "1", "1.6", "latest"],
+        True,
+    )
+    assert tags.newest_stable_2x(data) is None
+
+
+def test_newest_stable_2x_release_is_chosen_by_version():
+    data = [
+        release("modpoll-v2.10.0"),
+        release("modpoll-v2.9.1"),
+        release("modpoll-v2.11.0a1", prerelease=True),
+        release("v1.6.3"),
+    ]
+    assert tags.newest_stable_2x(data) == "modpoll-v2.10.0"
+
+
+def test_latest_2x_command_prints_only_the_release_tag(monkeypatch, capsys):
+    monkeypatch.setattr(
+        tags, "fetch_releases", lambda: [release("modpoll-v2.0.0"), release("v1.6.3")]
+    )
+    tags.main(["--latest-2x"])
+    assert capsys.readouterr().out == "modpoll-v2.0.0\n"

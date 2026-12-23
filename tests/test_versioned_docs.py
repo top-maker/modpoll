@@ -45,3 +45,16 @@ def test_invalid_or_overlapping_build_cannot_destroy_snapshot(tmp_path):
         with pytest.raises(ValueError):
             docs.assemble(build, site, line, root=True)
     assert index.read_text() == "keep"
+
+
+def test_update_without_root_leaves_every_other_page_untouched(tmp_path):
+    build, site = tmp_path / "build", tmp_path / "site"
+    build.mkdir()
+    (build / "index.html").write_text("<body>CSV patch</body>")
+    others = [site / "index.html", site / "v2/index.html"]
+    for page in others:
+        page.parent.mkdir(parents=True, exist_ok=True)
+        page.write_text("<body>2.x</body>")
+    docs.assemble(build, site, "1.x")
+    assert [page.read_text() for page in others] == ["<body>2.x</body>"] * 2
+    assert 'id="modpoll-versions"' in (site / "1.x/index.html").read_text()
