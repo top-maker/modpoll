@@ -19,7 +19,7 @@ config: Dict[str, Any] = {}
 def get_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description=f"Modsim v{__version__} - A Simple Modbus TCP Device Simulator used for modpoll tool",
-        epilog="Managed commands: up, down, ps, logs, export, reset. Use modsim COMMAND --help. Sign in to ModioHub with modsim login.",
+        epilog="Managed commands: up, down, ps, logs, export, reset. Use modsim COMMAND --help.",
     )
     parser.add_argument(
         "-v", "--version", action="version", version=f"{__package__} v{__version__}"
@@ -27,7 +27,7 @@ def get_parser() -> argparse.ArgumentParser:
     sources = parser.add_mutually_exclusive_group()
     sources.add_argument(
         "--config",
-        help="Profile 1.0 TM/TD local path, HTTPS URL, or modiohub:<id>@<version> for a custom Thing Model in your ModioHub Workspace",
+        help="Profile 1.0 TM/TD local path or HTTPS URL",
     )
     parser.add_argument(
         "--data",
@@ -96,25 +96,6 @@ def get_parser() -> argparse.ArgumentParser:
         help="set port; defaults to 5020, which needs no administrator rights",
         type=str,
     )
-    parser.add_argument(
-        "--store",
-        choices=["sequential", "sparse", "factory", "none"],
-        help="set type of datastore",
-        default="sequential",
-        type=str,
-    )
-    parser.add_argument(
-        "--slaves",
-        help="set number of slaves, default is 0 (any)",
-        default=0,
-        type=int,
-        nargs="+",
-    )
-    parser.add_argument(
-        "--context",
-        help="ADVANCED USAGE: set datastore context object",
-        default=None,
-    )
     return parser
 
 
@@ -159,14 +140,6 @@ def get_commandline() -> argparse.Namespace:
         parser.error("--bind currently supports --comm tcp only")
     if args.config and args.comm not in ("tcp", "serial"):
         parser.error("model-driven simulation supports TCP and --serial")
-    if args.store != "sequential":
-        parser.error("only --store sequential is supported")
-    if args.slaves != 0:
-        parser.error(
-            "--slaves is not supported; the default datastore is shared by all unit IDs"
-        )
-    if args.context is not None:
-        parser.error("--context is not supported from the command line")
     allowed_framers = {
         "tcp": {"socket"},
         "udp": {"socket"},

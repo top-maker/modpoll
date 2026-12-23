@@ -63,21 +63,9 @@ Managed commands require POSIX (Linux, macOS or WSL). See
 [managed deployments](../reference/modsim/managed-deployments.md) for the file format, updates, logging, TD export
 and Docker Compose.
 
-## Models in your ModioHub Workspace
-
-After `modsim login` (see [signing in](verification-reports.md#sign-in-to-modiohub)),
-`--config modiohub:<id>@<version>` simulates one of your custom Thing Models, or a shared one without signing in;
-the download is checked against the SHA-256 the server states. Deployment files do not take `modiohub:` models,
-so a hosted deployment never carries your login.
-
-```sh
-modsim --config modiohub:k3x9f2m7q4a8n5bd@latest --port 5020
-```
-
 ## Unconfigured demo
 
 `modsim --comm tcp --port 5020` starts the legacy demonstration datastore; all Unit IDs share its four Modbus
 tables. TCP and UDP use socket framing; UDP listens on loopback. TLS loads `certificates/pymodbus.crt` and
 `certificates/pymodbus.key` from the working directory and does not authenticate clients. Serial supports RTU
-and ASCII; physical serial hardware has not been validated by the local regression suite. The CLI rejects a
-non-default `--store` and the unsupported `--slaves` and `--context` options.
+and ASCII; physical serial hardware has not been validated by the local regression suite.

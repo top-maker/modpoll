@@ -14,7 +14,7 @@ from typing import Any, Callable, Mapping, TextIO
 
 import modpoll_wot
 
-from .hub import call_json
+from .hub import call_explained, call_json
 
 CLIENT_ID = "modsim"
 GRANT_TYPE = "urn:ietf:params:oauth:grant-type:device_code"
@@ -73,13 +73,13 @@ def login(
     """Run the flow against a server; returns the saved Session."""
     sleep, monotonic = sleep or time.sleep, monotonic or time.monotonic
     open_browser, out = open_browser or open_in_browser, out or sys.stdout
-    status, grant = call_json(
+    status, grant, reason = call_explained(
         f"{server}/api/v1/tool-sessions/device-authorization",
         method="POST",
         body={"client_id": CLIENT_ID},
     )
     if status != 200:
-        raise LoginError(f"{server} refused the login ({status})")
+        raise LoginError(f"{server} refused the login ({status}): {reason}")
     print(
         f"To sign in, confirm the code {grant['user_code']} at:\n  {grant['verification_uri_complete']}",
         file=out,
@@ -96,7 +96,7 @@ def login(
     deadline = monotonic() + grant["expires_in"]
     while monotonic() < deadline:
         sleep(interval)
-        status, body = call_json(
+        status, body, reason = call_explained(
             f"{server}/api/v1/tool-sessions/token",
             method="POST",
             body={
@@ -117,7 +117,9 @@ def login(
             raise LoginError("The login was denied in the browser.")
         if error == "expired_token":
             break
-        raise LoginError(f"The login failed ({error or status}).")
+        if error:
+            raise LoginError(f"The login failed ({error}).")
+        raise LoginError(f"The login failed ({status}): {reason}")
     raise LoginError(
         "The code expired before it was confirmed; run modsim login again."
     )
@@ -163,6 +165,6 @@ def command(arguments: list[str], *, out: TextIO | None = None) -> int:
         who = f" as @{session.github_user}" if session.github_user else ""
         print(f"Signed in to {server}{who}. modpoll uses the same login.", file=out)
         return 0
-    except (LoginError, modpoll_wot.CredentialError) as exc:
+    except (ValueError, OSError, modpoll_wot.CredentialError) as exc:
         print(str(exc), file=sys.stderr)
         return 1

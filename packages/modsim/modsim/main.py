@@ -37,6 +37,7 @@ def setup_server(args: Any) -> Any:
     # If you initialize a DataBlock to addresses of 0x00 to 0xFF, a request to
     # 0x100 will respond with an invalid address exception.
     # This is because many devices exhibit this kind of behavior (but not all)
+    args.context = None
     if getattr(args, "config", None):
         from .deployment import configure_devices
 
@@ -45,7 +46,7 @@ def setup_server(args: Any) -> Any:
             "Model initialization: %s",
             json.dumps(args.model_initialization, sort_keys=True),
         )
-    if not args.context:
+    if args.context is None:
         _logger.info("Create datastore")
         # build your payload
         co_builder = BinaryPayloadBuilder(byteorder=Endian.BIG, wordorder=Endian.BIG)
