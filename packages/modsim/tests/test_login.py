@@ -5,9 +5,12 @@ import io
 import json
 import os
 import stat
+import subprocess
 import sys
+import threading
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from unittest.mock import patch
-from urllib.error import HTTPError
+from urllib.error import HTTPError, URLError
 
 import modpoll_wot
 import pytest
@@ -319,3 +322,90 @@ def test_ctrl_c_while_waiting_is_a_one_line_cancel(capsys):
     with patch.object(login, "login", side_effect=KeyboardInterrupt):
         assert login.command(["login"]) == 130
     assert "Login cancelled." in capsys.readouterr().err
+
+
+def unreachable(*args, **kwargs):
+    raise URLError("Name or service not known")
+
+
+@pytest.mark.parametrize("arguments", [["login"], ["login", "--server", SERVER]])
+def test_an_unreachable_server_is_reported_in_one_message(arguments, capsys):
+    with patch.object(hub, "urlopen", unreachable):
+        assert login.command(arguments) == 1
+    error = capsys.readouterr().err.strip()
+    assert error.startswith(f"Could not reach {SERVER}/")
+    assert "\n" not in error
+
+
+@pytest.mark.parametrize(
+    "answer, headers, reason",
+    [
+        (
+            {"detail": "Down for maintenance"},
+            {"Retry-After": "60"},
+            "Down for maintenance. Wait 60 seconds",
+        ),
+        (b"slow down", {}, "Too Many Requests."),
+    ],
+)
+def test_a_refused_login_gives_the_reason_of_the_server(
+    answer, headers, reason, capsys
+):
+    payload = answer if isinstance(answer, bytes) else json.dumps(answer).encode()
+    refusal = HTTPError(SERVER, 429, "error", headers, io.BytesIO(payload))
+    with fake_hub({"/device-authorization": [refusal]}, []):
+        assert login.command(["login"]) == 1
+    assert f"refused the login (429): {reason}" in capsys.readouterr().err
+
+
+class Refusing(BaseHTTPRequestHandler):
+    def do_POST(self):
+        self.rfile.read(int(self.headers["Content-Length"]))
+        payload = b'{"detail": "Down for maintenance"}'
+        self.send_response(503)
+        self.send_header("Content-Length", str(len(payload)))
+        self.end_headers()
+        self.wfile.write(payload)
+
+    def log_message(self, *args):
+        pass
+
+
+def run_login(port):
+    environ = {**os.environ, "NO_PROXY": "127.0.0.1", "no_proxy": "127.0.0.1"}
+    return subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "modsim",
+            "login",
+            "--server",
+            f"http://127.0.0.1:{port}",
+        ],
+        capture_output=True,
+        text=True,
+        env=environ,
+        timeout=30,
+    )
+
+
+@pytest.mark.parametrize("serving", [True, False], ids=["refused", "unreachable"])
+def test_the_login_command_fails_with_one_message(serving):
+    server = HTTPServer(("127.0.0.1", 0), Refusing)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    if serving:
+        thread.start()
+    else:
+        server.server_close()
+    try:
+        result = run_login(server.server_port)
+    finally:
+        if serving:
+            server.shutdown()
+            server.server_close()
+    assert result.returncode == 1
+    (message,) = result.stderr.strip().splitlines()
+    expected = (
+        "Down for maintenance." if serving else "Could not reach http://127.0.0.1:"
+    )
+    assert expected in message

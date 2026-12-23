@@ -1,5 +1,10 @@
 # Modsim 2.0.0a18 preview
 
+## Not in 2.0.0a18 yet
+
+- **Removed:** `--store`, `--slaves` and `--context`. Only their default values were ever accepted; delete them from scripts, or modsim
+  exits with code 2.
+
 Modsim 2.0.0a18 pins modpoll-wot 0.8.0a1, which defines profile 1.0 of the Thing Model format. The simulator itself serves the
 same values as before, but **documents need changes.**
 
@@ -60,22 +65,16 @@ Modsim 2.0.0a12 keeps modpoll-wot 0.6.0a2 and changes how a simulator is reached
 
 ## Modsim 2.0.0a11 preview
 
-Modsim 2.0.0a11 pins modpoll-wot 0.6.0a2 and resolves the ModioHub server from the only stored login.
+Modsim 2.0.0a11 pins modpoll-wot 0.6.0a2.
 
 ## Modsim 2.0.0a10 preview
 
-Modsim 2.0.0a10 keeps modpoll-wot 0.5.0a1. `modsim login` prints the sign-in link and opens a browser only
-where one can be opened; the opener's output no longer fills the terminal, and Ctrl-C cancels with one line.
-The login is shared with modpoll 2.0.0a8.
+Modsim 2.0.0a10 keeps modpoll-wot 0.5.0a1.
 
 ## Modsim 2.0.0a9 preview
 
 Modsim 2.0.0a9 pins modpoll-wot 0.5.0a1 and connects to ModioHub:
 
-- `modsim login` signs in with your browser and `modsim logout` forgets the login. The 7-day tool session is
-  kept in `~/.config/modiohub/credentials.json` and is shared with modpoll 2.0.0a7.
-- `--config modiohub:<id>@<version>` simulates a custom Thing Model from your ModioHub Workspace (a shared one
-  needs no login). Deployment manifests do not accept it.
 - It also carries the SIM-06 fixes: only writable points are held after a client write, management requests
   and device builds no longer block the event loop, and `script:` paths stay inside the deployment directory.
 

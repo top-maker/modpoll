@@ -137,8 +137,6 @@ def test_import_does_not_parse_cli_arguments():
 @pytest.mark.parametrize(
     "arguments",
     [
-        ["--store", "sparse"],
-        ["--slaves", "1"],
         ["--port", "bad"],
         ["--port", "65536"],
         ["--comm", "tcp", "--framer", "rtu"],
