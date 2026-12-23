@@ -25,6 +25,7 @@ def test_mqtt_tls_cli_options_forwarded(monkeypatch):
             insecure,
             mqtt_version,
             log_level,
+            allow_write,
         ):
             captured["init"] = {
                 "name": name,
@@ -41,6 +42,7 @@ def test_mqtt_tls_cli_options_forwarded(monkeypatch):
                 "insecure": insecure,
                 "mqtt_version": mqtt_version,
                 "log_level": log_level,
+                "allow_write": allow_write,
             }
 
         def setup(self):
@@ -94,6 +96,7 @@ def test_mqtt_tls_cli_options_forwarded(monkeypatch):
     assert init_args["cacerts"] == "/tmp/ca.pem"
     assert init_args["insecure"] is True
     assert init_args["mqtt_version"] == "3.1.1"
+    assert init_args["allow_write"] is False
     assert init_args["subscribe_topics"] == ["modpoll/+/set"]
 
 

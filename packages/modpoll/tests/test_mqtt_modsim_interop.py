@@ -229,6 +229,8 @@ def test_csv_tm_td_mqtt_equivalence_and_local_write_commands(
                 "--loglevel",
                 "ERROR",
             ]
+            if source == ROOT:
+                command.append("--allow-write")
             if single:
                 command.append("--mqtt-single")
             started = time.time()

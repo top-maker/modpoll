@@ -120,3 +120,12 @@ def test_old_identifiers_exit_2_with_both_replacements(tmp_path):
     path.write_text(current)
     result = run("--config", str(path), "--once")
     assert "No communication method specified" in result.stderr + result.stdout
+
+
+def test_allow_write_needs_an_mqtt_host():
+    result = run(
+        "--config", "examples/modsim.tm.json", "--tcp", "127.0.0.1", "--allow-write"
+    )
+    assert result.returncode == 2
+    assert "--allow-write needs --mqtt-host" in result.stderr + result.stdout
+    assert "Traceback" not in result.stderr + result.stdout

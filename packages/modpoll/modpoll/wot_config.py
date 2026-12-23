@@ -81,6 +81,6 @@ def create_devices(model):
             point.scalar = member.scalar
             if member.readable:
                 poller.add_readable_point(point)
-            device.add_point_mapping(point)
+            device.add_point_mapping(point, poller)
         device.pollerList.append(poller)
     return [device]
