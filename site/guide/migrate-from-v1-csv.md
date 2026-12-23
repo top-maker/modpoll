@@ -20,15 +20,18 @@ executable profile and bundled schemas before using a conversion.
   read/write. DI and IR are read-only tables; their historical `rw` sample flags must become `readOnly: true`.
 - Copy units unchanged and express the old scale as `modpoll:multiplier`. Multipliers keep the existing
   floating-point execution behavior; they are not interpreted as divisors. Zero and negative multipliers are
-  valid.
+  valid. A multiplier has [limits](../reference/modpoll-wot/profile.md#multiplier).
+- A register that v1 read as `bool`, `bool8` or `bool16` becomes one
+  [`modpoll:bit` point](../reference/modpoll-wot/profile.md#bits-of-a-register) for each item you need. A group of
+  coils or discrete inputs stays a boolean array.
 - Preserve effective point names from legacy `ref` rows: the old loader replaced spaces with underscores.
   Unknown types or ambiguous fields require review.
 
 ## Procedure
 
 1. Preserve the original CSV and known raw and output samples. Split multiple device sections into separate
-   JSON files; give each one its effective device name as `title` and its default Unit ID as root
-   `modv:unitID`.
+   JSON files; give each one its effective device name as `title`, and its default Unit ID as
+   `modv:unitID` in every Form.
 2. Copy every declared block, including holes. JSON addresses are literal PDU integers: convert a hexadecimal
    literal to its numeric value; never subtract 30001/40001 or guess a zero/one-based correction.
 3. Translate references into standard property schemas and Modbus Forms. Preserve the effective v1 output key
@@ -66,7 +69,7 @@ task changes configuration format; do not redesign addresses or sampling.
 
 Output:
 - One strict JSON *.tm.json file per device, with unique effective titles,
-  root modv:unitID, tm:ThingModel type and the exact supported contexts.
+  modv:unitID in every Form, tm:ThingModel type and the exact supported contexts.
 - A separate migration report listing every original device, block and ref,
   its new field/property, any corrected access flag, and unresolved issues.
 - Equivalent modpoll CLI commands and the exact validation commands/results.
@@ -82,9 +85,9 @@ true/false, false/true, false/false.
 Preserve each effective ref key: v1 replaced ASCII spaces with underscores;
 do not change case, punctuation or hyphens. Preserve every block's order,
 start and quantity without converting to per-property polling.
-Bit-table offsets count eight-bit groups; register offsets count registers
-only when the selected profile uses member offsets.
-address:bit is allowed only for a register bool bit 0..15. Strings count bytes.
+Bit-table offsets count physical bits.
+address:bit is allowed only for a register bool bit 0..15, written as
+modpoll:bit. Strings count bytes.
 Numeric/string bit-table members must fit complete requested payload bytes;
 do not rely on padded response bits. Preserve the documented legacy bit-table
 numeric packing rather than inventing a new byte/word transformation.
@@ -94,7 +97,10 @@ field defaults to r. Preserve type widths and unit labels. Copy scale as modpoll
 zero, negative and fractional literals. Do not replace multiplication by a
 guessed vendor gain/divisor. Use number schemas for float/scaled numeric
 output, integer for unscaled integers, string for stringN, boolean for a
-selected register bit, and boolean arrays for bool groups.
+selected register bit, and boolean arrays for bool groups of coils or discrete
+inputs. A register bool, bool8 or bool16 group becomes one modpoll:bit point for
+each bit: in the default byte order its items 0-7 are bits 8-15 of the first
+register, and items 8-15 of bool16 are bits 0-7.
 
 Translate r/w/rw to the standard property access flags. DI/IR are read-only:
 report old rw flags and the correction. Do not claim these flags add raw

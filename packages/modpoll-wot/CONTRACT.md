@@ -1,127 +1,128 @@
 # Executable configuration contract 1.0
 
-modpoll-wot executes only documents declaring
-`"modpoll:version": "1.0"` and binding the `modpoll` prefix in `@context` to
-`https://w3id.org/modpoll/vocab#`. Profiles 0.1 and 0.2, missing versions and unknown versions
-are rejected by model loading, instantiation, export and executable validation.
-Standard-only TM/TD schema validation is separate and does not promise execution.
+This contract says what modpoll-wot promises, what is experimental and what an upgrade requires. modpoll-wot
+executes only Thing Models and Thing Descriptions of profile 1.0: they declare `"modpoll:version": "1.0"` and bind
+the `modpoll` prefix in `@context` to the address in the [migration table](#coming-preview). Other versions, and
+documents without one, are rejected by model loading, instantiation, export and executable validation.
+Standard-only TM/TD schema validation is separate and does not promise execution. [profile.md](profile.md)
+describes the mappings and the API.
 
-[profile.md](profile.md) is the mapping/API specification. The maintained source
-is a TM; a TD is an instantiated input or export artifact. Both use standard
-property DataSchemas and Modbus Forms for raw types, addresses, quantities,
-access, units and ordering. Acquisition groups list property names and explicit
-request blocks. Bit-table offsets count physical bits, not eight-bit groups.
+The version `1.0` names the format, not the package. It stays `1.0` when a minor version adds an optional field; an
+incompatible format gets a new number.
 
-## Migrating from 0.2
+## What is promised
 
-Make two replacements in each Thing Model or Thing Description:
+modpoll-wot promises only two things for the long term, from its version 1.0.0 on: the **Thing Model format** (the
+executable profile) and the **fingerprints** `pf1` and `mf1`. **Until 1.0.0 there are only previews: any preview may
+change anything.**
 
-| Profile 0.2 | Profile 1.0 |
+| | Stable from 1.0.0 | Experimental |
+| --- | --- | --- |
+| Contract | Profile, fingerprints and their shared vectors | Verification reports; simulation data; credentials file and Workspace references; the `node-wot` export target; the command line; in the catalog, the file format of the common readings and of verification records |
+| Python names | `__version__`, `MAX_BYTES`, `load_document`, `load_model`, `loads_model`, `parse_model`, `parse_parameters`, `instantiate`, `export_td` (target project only), `validate_standard`, `parse_acquisition`, `type_width`, `Model`, `Group`, `Member`, `AcquisitionError`, `ModelValidationError`, `point_fingerprints`, `model_fingerprint` | `PROFILE_VERSION`, `NAMESPACE`, `reading_tags`, `ReadingTag`, `identity_constants`, `identity_result`, `validate_report`, `check_report`, `ReportCheck`, `REPORT_VERSION`, `ReportError`, `SimulationData`, `load_simulation_data`, `scaled_raw`, `DataError`, `Session`, `Reference`, `REFERENCE_PREFIX`, `CredentialError`, `parse_reference`, `active_server`, `load_session`, `save_session`, `forget_session`, `server_url`, `project_point_table` |
+
+Everything that is not in the stable column is **experimental**: it may change in any minor version, and each change
+is listed in the release notes. Parts become stable one by one, each by its own decision. The catalog makes its own
+promise for product IDs and the names of common readings.
+
+### What the promise means
+
+- Every 1.x version accepts a Thing Model that 1.0.0 accepts and reads the same values from it.
+- A fingerprint, once computed for an accepted document, never changes.
+- A later major version either reads the Thing Models of the stable version directly or comes with a tool that
+  converts them automatically.
+- **Allowed in a minor version:** a new optional field, raw type or codec. An older version refuses a document that
+  uses it and names the field.
+- **Needs a major version:** refusing a document that was accepted, reading a value differently, removing or renaming
+  a field or a stable Python name, and a new required field.
+- **Exception,** listed in the release notes: a document or value that was handled against this contract may be
+  corrected.
+
+### Authority
+
+This contract and the [shared vectors](#shared-vectors-for-other-implementations) are authoritative. Where the loader
+differs from them, the loader is wrong. The contract is this document together with the parts of
+[profile.md](profile.md) about the format and the fingerprints; what the profile marks as experimental is not part of
+it.
+
+The Modbus binding is still a draft at the W3C. This contract refers to the copy bundled with the package, next to the
+bundled TD and TM 1.1 schemas; [their sources](https://github.com/top-maker/modpoll/blob/v2/packages/modpoll-wot/modpoll_wot/schemas/SOURCES.md)
+are recorded. A change upstream has no effect until the contract adopts it.
+
+## Previews, stable releases and support
+
+There are two kinds of release: previews, numbered such as `0.7.0a4` and installed only when a preview is asked for,
+and stable releases. modpoll-wot 1.0.0 is released when all four conditions hold:
+
+1. The Python package and an independent implementation in JavaScript pass the same shared vectors.
+2. The three [trial Thing Models](https://github.com/top-maker/modpoll/tree/v2/packages/modpoll-wot/tests/fixtures/trial)
+   are expressed in this format, or it is shown for each point left out that a compatible extension can express it.
+3. Devices of at least two manufacturers have each been read successfully once.
+4. The contract has not changed for 3 months in a row.
+
+After a new major version is released as stable, the previous one gets fixes for wrong readings and security problems
+for 6 months, and nothing else. modpoll 1.x is treated the same way after modpoll 2.0 becomes stable.
+
+## What changed and what you must do
+
+### Coming preview
+
+Compared with modpoll-wot 0.7.0a4. Releases built on 0.7.0a4 refuse profile 1.0, so update your documents together
+with modpoll-wot, modpoll and modsim. After the changes, check each document with
+`modpoll-wot validate FILE --profile`; a refusal names the first problem, so repeat until it passes.
+
+| What changed | What you must do |
 | --- | --- |
-| `"modpoll:version": "0.2"` | `"modpoll:version": "1.0"` |
-| `"modpoll": "https://top-maker.github.io/modpoll/vocab/wot-modbus#"` in `@context` | `"modpoll": "https://w3id.org/modpoll/vocab#"` |
+| Profile identifier: `0.2` is now `1.0` | Write `"modpoll:version": "1.0"` |
+| Namespace of the `modpoll` prefix | In `@context`, replace `https://top-maker.github.io/modpoll/vocab/wot-modbus#` by `https://w3id.org/modpoll/vocab#` |
+| The codecs `bool`, `bool8` and `bool16` are removed | Replace each such property by one point per item that you need: `"type": "boolean"`, and a Form with the same address, `"modv:type": "xsd:unsignedShort"`, `"modv:quantity": 1`, `modpoll:bit` and no `modpoll:codec`. Keep its access flags, and leave `modv:mostSignificantByte` out. Items 0–7 are bits 8–15 of the first register; items 8–15 of `bool16` are its bits 0–7. In the read block, list the new names in place of the old one. See [bits of a register](profile.md#bits-of-a-register) |
+| So the output and the fingerprints of those points differ | Each item is now a value of its own, not an entry of an array: adapt what reads the output, and rewrite simulation data for the old property. The new points and the model have new fingerprints |
+| Unknown `modpoll:` and `modv:` fields are refused everywhere, also inside nested objects such as `items` or a security definition, where some were ignored before | Delete the field that the message names. Keep a remark in [`modpoll:info`](profile.md#remarks) in the root; nothing that affects a reading belongs there |
+| A value of `@type` that starts with `modpoll:` must be a [reading tag](profile.md#reading-tags) on a property | Delete any other such value |
+| A property name has at most 128 characters | Shorten longer names, in `properties` and in the read block. The fingerprints stay the same |
+| [Multiplier](profile.md#multiplier): at most 15 significant digits; zero or a magnitude from 1e-30 to 1e30; a JSON number at most 2^53 − 1 | Write a larger JSON number as a decimal string. Round a value with more digits; that changes the fingerprint. A magnitude outside the range is no longer supported |
+| Only [report schema 6](profile.md#verification-reports) is accepted; reports of schemas 3 to 5 are refused | Read the device again, with `modpoll --config FILE --tcp HOST --report report.json` or your serial options. A receiving service that knows only schema 5 refuses the new report; modpoll keeps the file |
+| `modpoll --report` reads chosen points, not the whole model: the tagged and identity points, or else all of at most 32 readable points | For a larger model without tags, name up to 32 points with `--points NAME,...`. Points that were not chosen affect neither the report nor the exit code |
+| `--export` is refused with `--report` when a block is left out | Export in a run without `--report` |
+| `--confirm all` and `--reject all` are removed, and modpoll no longer asks one question about all values | Name each point you compared with the device: `--confirm NAME ...` and `--reject NAME ...`, or answer the two questions on a terminal |
+| Python: the profile version is `1.0`; `validate_report` accepts only schema 6, which has 1 to 32 points and a `const` on each identity point that was read | Compare with `PROFILE_VERSION`, not with a literal; write reports as schema 6 |
 
-Nothing else has to change unless the document uses a removed codec: replace `bool`, `bool8` and `bool16` by
-[`modpoll:bit` points](profile.md#bits-of-a-register). A multiplier must be within the
-[limits](profile.md#multiplier) of the format. A document with an old identifier is
-refused with a message that names both replacements. Neither value is part of a fingerprint, so point and
-model fingerprints stay the same. The version names the format, not the package.
+If none of the other rows applies to a document, the two identifiers are the only change, and its point and model
+fingerprints stay the same. CSV configurations of modpoll are not affected. Reading tags, `modpoll:info` and
+`check_report` are new and need no action.
 
-Python code finds the two values in `modpoll_wot.PROFILE_VERSION` and `modpoll_wot.NAMESPACE`.
+## Shared vectors for other implementations
 
-## Migrating from 0.1
+An implementation in another language proves that it follows this contract with these files, all in
+[tests/fixtures](https://github.com/top-maker/modpoll/tree/v2/packages/modpoll-wot/tests/fixtures):
 
-To migrate a 0.1 document, move member decoding metadata into property Forms,
-keep request boundaries and holes, convert bit-table member offsets to physical
-addresses, and derive Unit ID consistently from Forms/instance arguments.
-Then use the identifiers of 1.0; changing only them is insufficient. Preserve known input/output
-vectors and revalidate the result; there is no implicit legacy conversion.
+| File | What an implementation must do |
+| --- | --- |
+| `modsim.fingerprints.json`, `conformance.fingerprints.json`, `edge-cases.fingerprints.json` | Load the Thing Model that `model` names. For each entry of `points`, build the same [canonical text and fingerprint](profile.md#point-and-model-fingerprints); `null` means the point has none. Compute the model fingerprint in `fingerprint` |
+| `modsim.tm.json`, `conformance.tm.json`, `edge-cases.tm.json` | The Thing Models of the three files above. Read the numbers of `edge-cases.tm.json` from its text |
+| `conformance.rejections.json` | Accept `conformance.tm.json`, and refuse it after each `patch`. Where a vector has `field`, name that field and its place. See [rejection vectors](profile.md#rejection-vectors) |
+| `conformance.acceptances.json` | Accept each patched `conformance.tm.json` with the stated fingerprints and reading tags. See [acceptance vectors](profile.md#acceptance-vectors) |
 
-Retained float16 and packed-bit codecs are explicit profile
-1.0 features, not profile 0.1 document support. Their semantics and third-party
-export limits remain documented in the profile.
+From a checkout of the repository, `mise run wot:test` runs the Python implementation against all of them.
+[tests/check-multipliers.mjs](https://github.com/top-maker/modpoll/blob/v2/packages/modpoll-wot/tests/check-multipliers.mjs)
+is an example in JavaScript for the multiplier cases only; it needs Node.js and no packages:
+`node packages/modpoll-wot/tests/check-multipliers.mjs`, or `mise run wot:multipliers`. It is not a full
+implementation.
 
-The profile 0.1 loader, Forms validator, schema and acceptance fixtures have
-been removed. Shared member/type checks validate the current profile directly. The
-37-property example and independent vectors continue to cover values, requests,
-access rules, aliases, ordering and conversions.
+## Earlier versions
 
-Package version and executable profile version are distinct. Profile 1.0 keeps
-the semantics of profile 0.2 under new identifiers, without the codecs `bool`, `bool8` and `bool16`.
+A document of profile 0.1 needs more than new identifiers: move the decoding metadata of members into property Forms,
+keep request boundaries and holes, convert bit-table member offsets to physical addresses, and take the Unit ID from
+the Forms or instance arguments. Then apply the table above and compare known values. There is no implicit conversion.
 
-## Version 0.7.0a4
-
-Version 0.7.0a4 publishes [rejection vectors](profile.md#rejection-vectors) for
-implementations that accept Thing Models without this package.
-
-## Version 0.7.0a2
-
-Version 0.7.0a2 adds verification report schema 5 with the per-point
-[`identity` result](profile.md#identity-points), `identity_constants` and
-`identity_result`. Schemas 3 and 4 remain valid. `const` does not contribute to
-fingerprints, so existing fingerprints and reports keep their meaning.
-
-## Version 0.7.0a1
-
-Version 0.7.0a1 types the top-level Python interface and requires calendar
-dates in verification reports.
-
-## Version 0.6.0a1
-
-Version 0.6.0a1 adds verification report schema 4, in which `product` is
-optional: the receiving service resolves the product from the model
-fingerprint. Schema 3 reports remain valid.
-
-## Version 0.5.0a1
-
-Version 0.5.0a1 defines the shared credentials file and `modiohub:<id>@<version>`
-references; see [tool sessions](profile.md#tool-sessions-and-workspace-references).
-
-## Version 0.4.0a1
-
-Version 0.4.0a1 adds [simulation data](profile.md#simulation-data): schema
-`simulation-data-1.json`, `load_simulation_data`, `scaled_raw` and
-`modpoll-wot validate --kind data`. Modpoll `--export` snapshots are accepted
-as simulation data. Verification report schema 3 replaces schema 2 and drops
-`model.path`: Open Modbus Catalog keeps each baseline Thing Model at
-`model.tm.json`, so the product ID and catalog commit identify it. Schema 2
-had no consumers and is removed.
-
-## Version 0.3.0a3
-
-Version 0.3.0a3 removes the optional `modpoll:audit` plan and `AuditPlan`.
-Baseline Thing Models are fully open, and a [full read](profile.md#verification-reports)
-executes the whole `modpoll:acquisition` plan, so the audit list only repeated
-acquisition members. Authors write `modpoll:acquisition` only. A TM or TD that
-still declares `modpoll:audit` fails with `unsupported root project extension`.
-Model and point fingerprints are unchanged, because the plan never contributed
-to them. Open Modbus Catalog removed its audit plans before this release.
-
-## Version 0.3.0a2
-
-Version 0.3.0a2 replaces verification report schema 1 with
-[schema 2](profile.md#verification-reports): `device` becomes `product`,
-`environment.carrier` becomes `environment.chassis`, and `reportVersion` is 2.
-Schema 1, released in 0.3.0a1, had no consumers and is removed. A TD or TM
-with an empty title now fails with `/title: title cannot be empty`.
-
-## Version 0.3.0a1
-
-Version 0.3.0a1 adds [point and model fingerprints and verification reports](profile.md#point-and-model-fingerprints).
-It removes `derive_audit_tm`, `AuditArtifact` and the `audit-tm-v1`
-publication format, which existed only for restricted preview models. Point
-tables now include fingerprints. The `modpoll:audit` plan is unchanged in this
-version and removed in 0.3.0a3.
-
-## Device metadata
-
-Version 0.3.0a1 removes the device metadata schema 1, `validate-device` and
-`modpoll_wot.metadata`, published in 0.2.0a3 and 0.2.0a4. Device metadata records
-and their schema belong to [Open Modbus Catalog](https://github.com/top-maker/open-modbus-catalog).
-No current consumer uses the removed API.
-
-Version 0.2.0a4 adds optional audit references, removed in 0.3.0a3, and the
-publication APIs removed in 0.3.0a1. Earlier packages
-can run existing profile 0.2 documents that omit the extension. They reject
-documents with the new audit extension. The shared package validates and
-derives configuration without contacting any device.
+| Version | Change |
+| --- | --- |
+| 0.7.0a4 | [Rejection vectors](profile.md#rejection-vectors) |
+| 0.7.0a2 | Report schema 5 with [identity results](profile.md#identity-points) |
+| 0.7.0a1 | Typed Python interface; reports require calendar dates |
+| 0.6.0a1 | Report schema 4: `product` is optional |
+| 0.5.0a1 | Shared [credentials file and Workspace references](profile.md#tool-sessions-and-workspace-references) |
+| 0.4.0a1 | [Simulation data](profile.md#simulation-data); report schema 3 |
+| 0.3.0a3 | `modpoll:audit` and `AuditPlan` removed: a document that declares it is refused. Fingerprints unchanged |
+| 0.3.0a2 | Report schema 2; an empty title is refused |
+| 0.3.0a1 | [Fingerprints](profile.md#point-and-model-fingerprints) and verification reports. The audit publication API and the device metadata records are removed; the records belong to [Open Modbus Catalog](https://github.com/top-maker/open-modbus-catalog) |

@@ -1,7 +1,8 @@
 # Command line
 
 modpoll-wot checks Thing Models (TM), Thing Descriptions (TD), simulation data and verification reports offline,
-and creates and exports Thing Models. It executes no Modbus requests.
+and creates and exports Thing Models. It executes no Modbus requests. The command line is experimental: it may change
+in any minor version (see the [contract](contract.md)).
 
 ```sh
 modpoll-wot new --title "meter"

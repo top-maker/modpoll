@@ -1,5 +1,7 @@
 # Verification reports
 
+Verification reports are experimental: the report, its schema and the choice of points may change in a minor version.
+
 Adding `--report` to a normal read checks on real hardware that Modbus communication with a Thing Model works. It
 does not test the functions of the device. modpoll reads a small set of points once, read-only, without retries and
 with a timeout of at most 10 seconds, so a lost request is a result and not something to repeat. `--report FILE`
