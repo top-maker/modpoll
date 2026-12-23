@@ -1,11 +1,16 @@
 """Release checks for the three packages of this repository (standard library only).
 
-Every command takes the release tag, `<package>-v<version>` (for example `modsim-v2.0.0a14`):
+    release.py conditions             print each condition for the stable versions with its result
+
+The other commands take the release tag, `<package>-v<version>` (for example `modsim-v2.0.0a14`):
 
     release.py version TAG [--root DIR]   the tag matches the package metadata
     release.py guard TAG                  version, commit on v2 and the release gate succeeded on that commit
     release.py pypi TAG                   PyPI has no files for the version yet, or exactly these files
     release.py download TAG --directory DIR   wait for the published wheel and verify its digest
+
+`conditions` checks the checked-out commit (CONTRACT.md) and exits non-zero unless every condition holds; it
+publishes nothing. Other scripts call `check_conditions`, which never raises because of a result.
 
 The commands work from any directory: package paths are relative to the repository root.
 """
@@ -13,6 +18,7 @@ The commands work from any directory: package paths are relative to the reposito
 import argparse
 from dataclasses import dataclass
 import hashlib
+import http.client
 import json
 import os
 from pathlib import Path
@@ -31,6 +37,17 @@ except ModuleNotFoundError:  # Python 3.10
 ROOT = Path(__file__).resolve().parents[2]
 PREVIEW = r"2\.[0-9]+\.[0-9]+(?:a|b|rc)[0-9]+"
 ANY = r"[0-9]+\.[0-9]+\.[0-9]+(?:(?:a|b|rc)[0-9]+)?"
+REPOSITORY = "top-maker/modpoll"
+# Open `bug` issues that do not describe a reading error of 2.x: [{"issue": 1, "reason": "..."}]
+EXCEPTIONS = ".github/known-reading-error-exceptions.json"
+
+FORMAT_CHANGES = "The known format changes are in: modpoll:valueOffset"
+VECTORS = "The Python and the JavaScript implementation pass all shared vectors"
+TRIAL_MODELS = (
+    "The trial Thing Models are expressed, and each point left out names its extension"
+)
+CHECK_FULL = "check:full passed on the commit"
+NO_READING_ERROR = "No reading error of 2.x is known (open issues labelled bug)"
 
 
 # Each release workflow first runs its release gate, `<package> release gate`, which calls the check workflow:
@@ -132,13 +149,13 @@ def get_json(url, token=None):
         return json.load(response)
 
 
-def check_runs(sha):
+def check_runs(sha, fetch=get_json):
     api = os.environ.get("GITHUB_API_URL", "https://api.github.com")
-    repository = os.environ["GITHUB_REPOSITORY"]
+    repository = os.environ.get("GITHUB_REPOSITORY", REPOSITORY)
     token = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN")
     runs, page = [], 1
     while True:
-        data = get_json(
+        data = fetch(
             f"{api}/repos/{repository}/commits/{sha}/check-runs?per_page=100&page={page}",
             token,
         )
@@ -161,6 +178,173 @@ def guard(tag):
     )
     require_checks(package, check_runs(sha), sha)
     print(f"Accepted {name} {version} at {sha}")
+
+
+@dataclass(frozen=True)
+class Condition:
+    name: str
+    status: str  # "holds", "fails" or "unknown"
+    details: tuple = ()
+
+
+# What `check_conditions` reports instead of raising when GitHub or a local file cannot be read.
+UNREADABLE = (OSError, http.client.HTTPException, ValueError, KeyError, TypeError)
+
+
+def run_command(command, root, run):
+    return run(
+        command,
+        cwd=root,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        errors="replace",
+    )
+
+
+def run_checks(name, commands, root, run):
+    """A condition that holds when the repository's own checks succeed."""
+    status, details = "holds", []
+    for command in commands:
+        label = " ".join(command)
+        try:
+            result = run_command(command, root, run)
+        except OSError as exc:
+            status = "unknown" if status == "holds" else status
+            details.append(f"{label} could not be run: {exc}")
+            continue
+        if result.returncode:
+            status = "fails"
+            details += [f"{label} failed", *result.stdout.strip().splitlines()[-10:]]
+    return Condition(name, status, tuple(details))
+
+
+def check_full(root, sha, fetch, run):
+    """The newest `check:full` run of each name on the commit; a release gate prefixes the name."""
+    try:
+        changes = run_command(
+            ["git", "status", "--porcelain", "--untracked-files=no"], root, run
+        )
+        if changes.returncode or changes.stdout.strip():
+            return Condition(
+                CHECK_FULL,
+                "unknown",
+                ("the checkout has uncommitted changes, which no run has checked",),
+            )
+        latest = {}
+        for item in check_runs(sha, fetch):
+            name = item["name"]
+            if name != "check:full" and not name.endswith(" / check:full"):
+                continue
+            if name not in latest or item["id"] > latest[name]["id"]:
+                latest[name] = item
+        results = [f"{name}: {item['conclusion']}" for name, item in latest.items()]
+        conclusions = {item["conclusion"] for item in latest.values()}
+    except UNREADABLE as exc:
+        hint = " (is the commit pushed?)" if getattr(exc, "code", None) == 422 else ""
+        return Condition(CHECK_FULL, "unknown", (f"cannot be looked up: {exc}{hint}",))
+    if conclusions & {"failure", "timed_out"}:
+        status = "fails"
+    elif "success" in conclusions:
+        status = "holds"
+    else:
+        status = "unknown"
+        results = results or ["GitHub has no check:full run for this commit"]
+    return Condition(CHECK_FULL, status, (f"commit {sha}", *sorted(results)))
+
+
+def read_exceptions(root):
+    """Return {issue number: reason} from the tracked list."""
+    entries = json.loads((Path(root) / EXCEPTIONS).read_text(encoding="utf-8"))
+    problem = f"{EXCEPTIONS}: expected a list of " + '{"issue": number, "reason": text}'
+    if not isinstance(entries, list):
+        raise ValueError(problem)
+    reasons = {}
+    for entry in entries:
+        if (
+            not isinstance(entry, dict)
+            or set(entry) != {"issue", "reason"}
+            or type(entry["issue"]) is not int
+            or entry["issue"] < 1
+            or entry["issue"] in reasons
+            or not isinstance(entry["reason"], str)
+            or not entry["reason"].strip()
+        ):
+            raise ValueError(f"{problem}, one per issue; got {entry}")
+        reasons[entry["issue"]] = entry["reason"].strip()
+    return reasons
+
+
+def open_issues(fetch):
+    """Every open issue; GitHub lists pull requests among them."""
+    api = os.environ.get("GITHUB_API_URL", "https://api.github.com")
+    repository = os.environ.get("GITHUB_REPOSITORY", REPOSITORY)
+    token = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN")
+    issues, page = [], 1
+    while True:
+        data = fetch(
+            f"{api}/repos/{repository}/issues?state=open&per_page=100&page={page}",
+            token,
+        )
+        issues += [item for item in data if "pull_request" not in item]
+        if len(data) < 100:
+            return issues
+        page += 1
+
+
+def reading_errors(root, fetch):
+    try:
+        reasons = read_exceptions(root)
+        status, details, reminders = "holds", [], []
+        for issue in sorted(open_issues(fetch), key=lambda item: item["number"]):
+            number, line = issue["number"], f"#{issue['number']} {issue['title']}"
+            labels = {label["name"] for label in issue["labels"]}
+            if not labels:
+                reminders.append(f"reminder, no label: {line}")
+            elif "bug" in labels and number in reasons:
+                details.append(f"{line} (excepted: {reasons[number]})")
+            elif "bug" in labels:
+                status = "fails"
+                details.append(line)
+    except UNREADABLE as exc:
+        return Condition(NO_READING_ERROR, "unknown", (f"cannot be read: {exc}",))
+    return Condition(NO_READING_ERROR, status, (*details, *reminders))
+
+
+def check_conditions(root=ROOT, sha=None, fetch=get_json, run=subprocess.run):
+    """The conditions for the stable versions (CONTRACT.md) for the commit checked out in `root`."""
+    if sha is None:
+        sha = run_command(["git", "rev-parse", "HEAD"], root, run).stdout.strip()
+
+    def tests(path):
+        return ["mise", "run", "test", f"packages/modpoll-wot/tests/{path}"]
+
+    return [
+        run_checks(FORMAT_CHANGES, [tests("test_value_offset.py")], root, run),
+        run_checks(
+            VECTORS,
+            [
+                ["mise", "run", "wot:test"],
+                ["mise", "run", "wot:js"],
+                # Looked up first, so that a missing npm is not reported as a failed check.
+                ["npm", "--version"],
+                ["mise", "run", "wot:js-schemas"],
+            ],
+            root,
+            run,
+        ),
+        run_checks(TRIAL_MODELS, [tests("test_trial_models.py")], root, run),
+        check_full(root, sha, fetch, run),
+        reading_errors(root, fetch),
+    ]
+
+
+def format_conditions(conditions):
+    lines = []
+    for condition in conditions:
+        lines.append(f"{condition.status.upper():7}  {condition.name}")
+        lines += [f"         {detail}" for detail in condition.details]
+    return "\n".join(lines)
 
 
 def local_artifacts(directory):
@@ -254,8 +438,10 @@ def download_wheel(name, version, directory, fetch=get_json, read=None):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("command", choices=("version", "guard", "pypi", "download"))
-    parser.add_argument("tag")
+    parser.add_argument(
+        "command", choices=("conditions", "version", "guard", "pypi", "download")
+    )
+    parser.add_argument("tag", nargs="?")
     parser.add_argument(
         "--root", type=Path, default=ROOT, help="checkout to read (version)"
     )
@@ -263,6 +449,12 @@ def main(argv=None):
         "--directory", type=Path, help="where to save the wheel (download)"
     )
     args = parser.parse_args(argv)
+    if args.command == "conditions":
+        conditions = check_conditions()
+        print(format_conditions(conditions))
+        return int(any(item.status != "holds" for item in conditions))
+    if not args.tag:
+        parser.error(f"{args.command} requires a release tag")
     if args.command == "version":
         name, _, version = check_version(args.tag, args.root)
         print(f"{name} {version}")
@@ -283,4 +475,4 @@ def main(argv=None):
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
