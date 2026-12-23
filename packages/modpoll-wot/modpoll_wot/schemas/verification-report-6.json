@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/top-maker/modpoll-wot/schemas/verification-report-4.json",
+  "$id": "https://github.com/top-maker/modpoll-wot/schemas/verification-report-6.json",
   "title": "Modbus hardware verification report",
-  "description": "One reading of a Thing Model on a physical device, without endpoints, serial numbers or raw values. The receiving service resolves the catalog product from the model fingerprint; a report may still carry product.",
+  "description": "One reading of a Thing Model on a physical device, without endpoints, serial numbers or raw values. The receiving service resolves the catalog product from the model fingerprint; a report may still carry product. The points need not cover the Thing Model. A successfully read point whose DataSchema declares const records that const and whether the value read matched it.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -15,7 +15,7 @@
   ],
   "properties": {
     "reportVersion": {
-      "const": 4
+      "const": 6
     },
     "product": {
       "$ref": "#/$defs/productId"
@@ -154,7 +154,7 @@
     "points": {
       "type": "array",
       "minItems": 1,
-      "maxItems": 1000,
+      "maxItems": 32,
       "items": {
         "type": "object",
         "additionalProperties": false,
@@ -188,12 +188,30 @@
             "maximum": 255
           },
           "expected": {
+            "description": "The user's judgment of this value; confirmed means the user named this point and found its value right.",
             "enum": [
               "confirmed",
               "rejected",
               "unchecked"
             ]
+          },
+          "identity": {
+            "enum": [
+              "match",
+              "mismatch"
+            ]
+          },
+          "const": {
+            "description": "The const of the Thing Model that the value read was compared with."
           }
+        },
+        "dependentRequired": {
+          "identity": [
+            "const"
+          ],
+          "const": [
+            "identity"
+          ]
         },
         "allOf": [
           {
@@ -232,6 +250,11 @@
                 "expected": {
                   "const": "unchecked"
                 }
+              },
+              "not": {
+                "required": [
+                  "identity"
+                ]
               }
             }
           }

@@ -111,7 +111,7 @@ def test_tags_choose_the_tagged_and_the_identity_points(tmp_path):
     modpoll_wot.validate_report(
         run.report, model=(tmp_path / "meter.tm.json").read_bytes()
     )
-    assert "All 4 points in the report were read." in run.out
+    assert "Communication verified: all 4 points in the report were read." in run.out
     assert "lists 4 of the 6 readable points" in run.out
     assert "says nothing about points it does not list" in run.out
     # The table holds what was read and nothing else.
@@ -152,7 +152,8 @@ def test_named_points_choose_from_any_model(tmp_path):
         tags={"ch1": "pv-voltage/mppt-1", "ch2": "pv-voltage/mppt-2"},
         consts=["code"],
     )
-    run = Run(tmp_path, document, "--points", "other,ch2", "--confirm", "all")
+    options = ["--points", "other,ch2", "--confirm", "code", "ch2", "other"]
+    run = Run(tmp_path, document, *options)
     assert run.code == 0, run.out + run.err
     assert run.points == ["code", "ch2", "other"]
     assert run.requests == [0, 20, 30]
@@ -206,6 +207,9 @@ def test_33_untagged_points_need_names_and_the_shown_command_works(tmp_path, ext
         ),
         (plain(3), ["--points", "p1", "--confirm", "p2"], "p2 is not read"),
         (plain(3), ["--reject", "nope"], "No readable point named nope"),
+        (plain(3), ["--confirm", "all"], "--confirm all was removed"),
+        (plain(33), ["--confirm", "all"], "--confirm all was removed"),
+        (plain(3), ["--reject", "all"], "--reject all was removed"),
         (plain(3), ["--points", "p1", "--export", "v.json"], "--export"),
     ],
 )
@@ -216,6 +220,12 @@ def test_a_choice_that_cannot_be_reported_is_refused_before_reading(
     assert run.code == 2, run.out + run.err
     assert message in run.err
     assert run.requests == [] and run.report is None
+
+
+def test_a_point_may_be_named_all(tmp_path):
+    run = Run(tmp_path, model((0, ["all", "b"])), "--confirm", "all")
+    assert run.code == 0, run.out + run.err
+    assert [p["expected"] for p in run.report["points"]] == ["confirmed", "unchecked"]
 
 
 def test_export_with_a_report_holds_every_point_of_the_blocks(tmp_path):

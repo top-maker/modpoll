@@ -3,12 +3,20 @@
 Adding `--report` to a normal read checks on real hardware that Modbus communication with a Thing Model works. It
 does not test the functions of the device. modpoll reads a small set of points once, read-only, without retries and
 with a timeout of at most 10 seconds, so a lost request is a result and not something to repeat. `--report FILE`
-writes the verification report (`-` prints it); a bare `--report` asks where to save, whether the values look right,
-and whether to upload:
+writes the verification report (`-` prints it); a bare `--report` also asks where to save and whether to upload:
 
 ```sh
 modpoll --config examples/modsim.tm.json --tcp 192.168.1.20 --unit-id 3 --points input_reg01,holding_reg01 --report report.json
 ```
+
+## Two levels
+
+- **Communication verified:** every point in the report has the result `ok`, and every identity point has `match`.
+  The addresses answer and can be decoded; the values may still be wrong.
+- **Value confirmed:** you compared a named point with the device's display, a meter or a known signal, and it
+  agreed. It holds for that point only.
+
+Neither level verifies the whole Thing Model.
 
 ## Which points are read
 
@@ -43,15 +51,37 @@ the whole Thing Model.
 
 ## The report
 
-The report records, for each point, whether the read worked (`ok`, a Modbus `exception` with its code,
-`no-response`, or `not-tested` when the answer could not be decoded) and your judgment of the value:
-`--confirm POINT...` (or `all` for every point of the report) and `--reject POINT...` for values you compared with
-the device, otherwise `unchecked`. Only chosen points can be confirmed or rejected. The report holds no address, Unit ID, serial number or value; review it before sharing. Check it
-with `modpoll-wot validate-report report.json --model model.tm.json` (see the
+A report has schema 6 and records, for each point, whether the read worked (`ok`, a Modbus `exception` with its code,
+`no-response`, or `not-tested` when the answer could not be decoded) and your judgment of the value: `confirmed`,
+`rejected` or `unchecked`. The report holds no address, Unit ID, serial number or value read; review it before
+sharing. Check it with `modpoll-wot validate-report report.json --model model.tm.json` (see the
 [report schema](../reference/modpoll-wot/profile.md#verification-reports)).
 
 A point whose DataSchema declares `const` (an identity point, such as a meter code) is compared with the value
-read, and the report records only `match` or `mismatch`.
+read, and the report records `match` or `mismatch` and the constant of the Thing Model, never the value read.
+
+## Confirm values
+
+On a terminal, modpoll lists the values it read and asks which points agreed and which were wrong. Answer with
+property names from the list, separated by commas. An empty answer changes nothing:
+
+```text
+Values read:
+  input_reg01: 1
+  holding_reg01: 1
+Compare them with the device's display, a meter or a known signal.
+Points that agreed (names, Enter for none): input_reg01
+Points that were wrong (names, Enter for none):
+```
+
+The same is possible with options, which also work without a terminal:
+
+```sh
+modpoll --config meter.tm.json --tcp 192.168.1.20 --report report.json --confirm voltage_l1 --reject current_l1
+```
+
+Only a point that was read successfully can be named, and not with both options. `--yes` confirms no value. The
+former `--confirm all` is removed: name each point you compared.
 
 When a read fails, modpoll lists each failed block as the device answered it, without guessing why:
 
@@ -66,8 +96,9 @@ Groups 6-8 of 8: not tried.
 
 Only a report whose points were all read and whose identity points match can be uploaded. Any other report is saved
 for your own checks or a catalog request, and `--upload` refuses it without contacting ModioHub. The exit code is 1
-unless the report can be uploaded. A server may refuse a report that does not list every point of the model;
-modpoll then shows the refusal and keeps the file.
+unless the report can be uploaded. A server may refuse a report that does not list every point of the model, or
+one that does not accept schema 6 yet; modpoll then shows the refusal and keeps the file. A report saved by an
+older modpoll is not uploaded: read the device again.
 
 ModioHub identifies the product from the model fingerprint. When it does not know the model, modpoll names the
 product whose baseline Thing Model holds all of the report's points, or lets you choose one from the matched

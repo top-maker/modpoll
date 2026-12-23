@@ -411,8 +411,9 @@ An implementation that exports documents must also copy `modpoll:info` unchanged
 ## Verification reports
 
 A verification report records one reading of a Thing Model on a physical device. Its schema is
-[schemas/verification-report-5.json](https://github.com/top-maker/modpoll/blob/v2/packages/modpoll-wot/modpoll_wot/schemas/verification-report-5.json)
-(JSON Schema 2020-12; schemas 3 and 4 remain valid). A report carries:
+[schemas/verification-report-6.json](https://github.com/top-maker/modpoll/blob/v2/packages/modpoll-wot/modpoll_wot/schemas/verification-report-6.json)
+(JSON Schema 2020-12). It is the only report version accepted: for a report of an older version, read the device
+again. Verification reports are experimental and may change in a minor version. A report carries:
 
 - Optional `product`: the catalog product ID `<manufacturer>/<model-number>`. The receiving
   service resolves the product from the model fingerprint, so tools do not need to know it;
@@ -425,11 +426,26 @@ A verification report records one reading of a Thing Model on a physical device.
 - `transport` (`tcp` or `rtu`) and the reading `date`.
 - Optional `environment`: chassis product ID, firmware and a short
   configuration note, such as an input range code.
-- `points`: per property, its fingerprint, the read result (`ok`,
-  `exception` with its exception code, `no-response` or `not-tested`) and
-  the user's judgment of the value (`confirmed`, `rejected` or `unchecked`).
-  Only a successful read can be judged.
-- `identity` on an identity point (schema 5): `match` or `mismatch`, see below.
+- `points`: 1 to 32 entries, which need not cover the model. Each has the
+  property name, its fingerprint, the read result (`ok`, `exception` with its
+  exception code, `no-response` or `not-tested`) and `expected`, the user's
+  judgment of the value: `confirmed`, `rejected` or `unchecked`. Only a
+  successful read can be judged.
+- `identity` and `const` on an identity point that was read: `match` or
+  `mismatch`, and the constant it was compared with, see below.
+
+A report describes two levels, and neither verifies a whole Thing Model:
+
+- *Communication verified:* every point in the report has the result `ok`, and
+  every identity point has `match`. The addresses answer and can be decoded; the
+  values may still be wrong.
+- *Value confirmed:* the user compared this named point with the device's
+  display, a meter or a known signal, and it agreed. It holds for that point only.
+
+A report says nothing about points it does not list, including the second and
+later channels of a group of numbered readings. A wrong address that answers
+also passes unless someone compares the value, and a report cannot prove that a
+device was read.
 
 ### Identity points
 
@@ -440,20 +456,16 @@ from others. Do not use it for a value that many products share, such as a
 structure marker or a length: the headers of a SunSpec register map are the same
 in every device that has the map, so a match says nothing about the product. `identity_constants(model)` lists them. A tool compares the value it reads
 with the constant on the local computer and reports only the result, so the
-value itself still never leaves the computer. `identity_result(const, value)`
+value read never leaves the computer. `identity_result(const, value)`
 applies JSON Schema `const` equality: numbers compare by value (`137` equals
 `137.0`), booleans never equal numbers, and strings compare exactly, so a value
 with a multiplier or a float raw type should not be an identity point.
-In a schema 5 report every successfully read identity point carries `identity`,
-and no other point does; a failed read carries none. A report with a `mismatch`
-was read on different hardware, so receiving services do not count it.
+Every successfully read identity point carries `identity` and `const`, the
+constant of the Thing Model (never the value read), and no other point does; a
+failed read carries neither. A report with a `mismatch` was read on different
+hardware, so receiving services do not count it.
 `const` does not contribute to point or model fingerprints: marking an identity
-point later keeps every fingerprint and every earlier report valid.
-
-A report is a full read when its points cover every readable property of the
-model and every read is `ok`, so that executing the whole
-`modpoll:acquisition` plan raised no error. Receiving services derive this
-from the stored per-point results.
+point later keeps every fingerprint valid.
 
 The schema rejects every other field. Endpoints, Unit IDs, serial numbers and
 read values therefore cannot be sent. Configuration notes are free text, so
@@ -462,9 +474,10 @@ markers and account data belong to the receiving service, not the report.
 
 `validate_report(report, model=tm_bytes)` and
 `modpoll-wot validate-report REPORT [--model TM]` check the schema and unique
-properties. With the model, they also check its hash and model fingerprint, and that
-every point names a readable property with a matching fingerprint, and for
-schema 5 that `identity` appears exactly on the successfully read identity points.
+properties. With the model, they also check its hash and model fingerprint, that
+every point names a readable property with a matching fingerprint, that
+`identity` and `const` appear exactly on the successfully read identity points,
+and that `const` is the constant of the model.
 
 ## Tool sessions and Workspace references
 

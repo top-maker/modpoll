@@ -350,7 +350,7 @@ def test_upload_shows_the_report_and_sends_it_with_the_login(
     out = capsys.readouterr().out
     assert "Report to upload:" in out and "Uploaded. Thank you" in out
     assert (
-        sent["url"] == f"{SERVER}/api/v1/reports" and sent["body"]["reportVersion"] == 5
+        sent["url"] == f"{SERVER}/api/v1/reports" and sent["body"]["reportVersion"] == 6
     )
     assert "product" not in sent["body"]
     assert (
@@ -379,13 +379,18 @@ def test_upload_asks_first_and_needs_a_login(monkeypatch, tmp_path, capsys):
     # A terminal where the user declines.
     utils._thread_event.clear()
     monkeypatch.setattr(sys.stdin, "isatty", lambda: True)
-    monkeypatch.setattr("builtins.input", lambda prompt: "n")
+
+    def reply(upload):
+        # No value is named; then the answer to the upload question.
+        return lambda prompt: upload if prompt.startswith("Upload") else ""
+
+    monkeypatch.setattr("builtins.input", reply("n"))
     with pytest.raises(SystemExit):
         run_app(monkeypatch, arguments, FakeClient(False, False))
     assert "Not uploaded." in capsys.readouterr().out and not posted
     # Agreeing without a login starts the sign-in flow; when it fails, nothing is sent.
     utils._thread_event.clear()
-    monkeypatch.setattr("builtins.input", lambda prompt: "y")
+    monkeypatch.setattr("builtins.input", reply("y"))
     monkeypatch.setattr(
         login,
         "login",
@@ -430,7 +435,34 @@ def test_an_upload_in_maintenance_keeps_the_local_report(monkeypatch, tmp_path, 
     assert exit_info.value.code == 1 and len(posts) == 1
     assert "in maintenance" in caplog.text and "refused the report" in caplog.text
     (saved,) = tmp_path.glob("report-*.json")
-    assert json.loads(saved.read_text())["reportVersion"] == 5
+    assert json.loads(saved.read_text())["reportVersion"] == 6
+
+
+@pytest.mark.parametrize("status", [400, 422])
+def test_a_server_that_does_not_know_schema_6_keeps_the_file(
+    monkeypatch, tmp_path, caplog, status
+):
+    path = tmp_path / "meter.tm.json"
+    path.write_text(json.dumps(three_group_model()))
+    monkeypatch.chdir(tmp_path)
+    modpoll_wot.save_session(SERVER, "tok", expires_in=3600)
+    detail = "/reportVersion: unsupported report version 6"
+    monkeypatch.setattr(
+        verification.requests,
+        "post",
+        lambda *args, **kwargs: Reply(status, {"detail": detail}),
+    )
+    with pytest.raises(SystemExit) as exit_info:
+        run_app(
+            monkeypatch,
+            ["-f", str(path), "--tcp", "x", "--report", "r.json", "--yes"],
+            FakeClient(False, False),
+        )
+    assert exit_info.value.code == 1
+    assert f"{SERVER} refused the report: {detail}" in caplog.text
+    assert "may not accept report version 6 yet" in caplog.text
+    assert "modpoll --upload" in caplog.text
+    assert json.loads((tmp_path / "r.json").read_text())["reportVersion"] == 6
 
 
 def test_every_request_to_modiohub_carries_the_tool_user_agent(monkeypatch, tmp_path):
@@ -479,7 +511,9 @@ def test_upload_signs_in_inline_when_there_is_no_session(monkeypatch, tmp_path, 
         or Reply(201, {"id": "p7n2d9x4k8m3q5ra"}),
     )
     monkeypatch.setattr(sys.stdin, "isatty", lambda: True)
-    monkeypatch.setattr("builtins.input", lambda prompt: "y")
+    monkeypatch.setattr(
+        "builtins.input", lambda prompt: "y" if prompt.startswith("Upload") else ""
+    )
 
     def fake_login(server, **kwargs):
         modpoll_wot.save_session(server, "tok", expires_in=3600)

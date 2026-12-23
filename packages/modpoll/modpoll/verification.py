@@ -5,7 +5,9 @@ each block of the ``modpoll:acquisition`` plan that holds one of them is read
 once, as a whole, read-only, without retries and with a bounded timeout. The
 result per chosen point is recorded in a verification report whose format and
 validation belong to modpoll-wot. The report holds no address,
-Unit ID, serial number or value. Failures are reported as the device
+Unit ID, serial number or value read; an identity point carries the constant of
+the Thing Model it was compared with. A report shows two levels, communication
+verified and value confirmed for each point the user names. Failures are reported as the device
 answered them, and only a report whose points were all read and whose identity
 points match can be uploaded; modpoll neither diagnoses nor changes the configuration.
 """
@@ -77,6 +79,9 @@ def validate_args(args):
         raise ValueError("--yes needs --report or --upload")
     if (args.confirm or args.reject) and not args.verify:
         raise ValueError("--confirm and --reject need --report")
+    both = sorted(set(args.confirm) & set(args.reject))
+    if both:
+        raise ValueError(f"{', '.join(both)} cannot be both confirmed and rejected")
     if args.points is not None and not args.verify:
         raise ValueError("--points needs --report")
     if args.upload is not None and not args.verify:
@@ -207,6 +212,12 @@ def upload_report(report, *, timeout):
         message = REFUSALS.get(code) or body.get("detail") or response.status_code
         if code in ("unknown-product", "unknown-model"):
             message = f"{message} Request the product in the catalog: {catalog_request(report)}"
+        if code not in REFUSALS and response.status_code in (400, 422):
+            message = (
+                f"{message} The server may not accept report version "
+                f"{report.get('reportVersion', modpoll_wot.REPORT_VERSION)} yet. Keep the "
+                "report file and upload it later with modpoll --upload FILE."
+            )
         raise ValueError(f"{server} refused the report: {message}")
     return response.json()
 
@@ -335,7 +346,16 @@ def restrict_read(handler, args, argv):
     ``args.report_points`` gets the chosen names. Blocks without one are not read.
     """
     payload = handler.model_bytes
-    judged = [name for name in [*args.confirm, *args.reject] if name != "all"]
+    judged = [*args.confirm, *args.reject]
+    readable = modpoll_wot.point_fingerprints(payload)
+    for option, names in (("--confirm", args.confirm), ("--reject", args.reject)):
+        # "all" once meant every point; it is now only the name of a point.
+        if "all" in names and "all" not in readable:
+            raise ValueError(
+                f"{option} all was removed. Name each point you compared with the "
+                f"device ({option} NAME NAME ...), or run on a terminal and answer "
+                "the questions about the values."
+            )
     chosen = choose_points(payload, args.points)
     if args.points is None:
         tagged = bool(modpoll_wot.reading_tags(payload))
@@ -355,7 +375,7 @@ def restrict_read(handler, args, argv):
             f"--points and the identity points give {len(chosen)} points, "
             f"and a report holds at most {MAX_POINTS}"
         )
-    unknown = sorted(set(judged) - set(modpoll_wot.point_fingerprints(payload)))
+    unknown = sorted(set(judged) - set(readable))
     if unknown:
         raise ValueError(f"No readable point named {', '.join(unknown)}")
     unread = sorted(set(judged) - set(chosen))
@@ -403,12 +423,7 @@ def build_report(handler, args):
         for device in handler.get_device_list()
         for point in device.points.values()
     }
-    judged = (
-        {name: "confirmed" for name in args.report_points}
-        if "all" in args.confirm
-        else {}
-    )
-    judged.update({name: "confirmed" for name in args.confirm if name != "all"})
+    judged = {name: "confirmed" for name in args.confirm}
     judged.update({name: "rejected" for name in args.reject})
     constants = modpoll_wot.identity_constants(payload)
     points = []
@@ -437,6 +452,8 @@ def build_report(handler, args):
             point["identity"] = modpoll_wot.identity_result(
                 constants[name], points_by_name[name].val
             )
+            # The constant of the Thing Model, never the value read.
+            point["const"] = constants[name]
         points.append(point)
     product = getattr(args, "model_product", None)
     report = {
@@ -470,6 +487,12 @@ def load_report(target):
         report = json.loads(text)
     except ValueError as exc:
         raise ValueError(f"{target} is not JSON: {exc}") from exc
+    version = report.get("reportVersion") if isinstance(report, dict) else None
+    if isinstance(version, int) and 0 < version < modpoll_wot.REPORT_VERSION:
+        raise ValueError(
+            f"{target} was written by an older modpoll (report version {version}). "
+            "Read the device again."
+        )
     try:
         modpoll_wot.validate_report(report)
     except modpoll_wot.ReportError as exc:
@@ -483,12 +506,7 @@ def all_read(report):
 
 
 def refusal(report):
-    """Why this report cannot be uploaded, or None: it needs schema 5, every point read and matching."""
-    if report["reportVersion"] != modpoll_wot.REPORT_VERSION:
-        return (
-            f"This report was written by an older modpoll (report version {report['reportVersion']}). "
-            "Update modpoll and read the device again."
-        )
+    """Why this report cannot be uploaded, or None: it needs every point read and matching."""
     if not all_read(report):
         ok = sum(point["read"] == "ok" for point in report["points"])
         return (
@@ -619,8 +637,42 @@ def write_report(report, target):
 
 
 def summary(report):
+    """Whether the report shows the level "communication verified" for its points."""
     ok = sum(point["read"] == "ok" for point in report["points"])
     total = len(report["points"])
-    if ok == total:
-        return f"All {total} points in the report were read."
-    return f"{ok} of {total} points in the report were read."
+    if ok != total:
+        return f"{ok} of {total} points in the report were read."
+    if any(point.get("identity") == "mismatch" for point in report["points"]):
+        return (
+            f"All {total} points in the report were read; communication is not "
+            "verified, because an identity point does not match."
+        )
+    return f"Communication verified: all {total} points in the report were read."
+
+
+def judgment_lines(report):
+    """The level "value confirmed": the points the user named, and those found wrong."""
+    named = {
+        expected: [p["property"] for p in report["points"] if p["expected"] == expected]
+        for expected in ("confirmed", "rejected")
+    }
+    lines = [f"Value confirmed: {', '.join(named['confirmed']) or 'no point'}."]
+    if named["rejected"]:
+        lines.append(f"Value rejected: {', '.join(named['rejected'])}.")
+    return lines
+
+
+def values_to_judge(handler, report):
+    """{point name: value read with its unit} of the points not yet confirmed or rejected."""
+    points = {
+        point.name: point
+        for device in handler.get_device_list()
+        for point in device.points.values()
+    }
+    values = {}
+    for entry in report["points"]:
+        if entry["read"] == "ok" and entry["expected"] == "unchecked":
+            point = points[entry["property"]]
+            text = repr(point.val) if isinstance(point.val, str) else str(point.val)
+            values[point.name] = f"{text} {point.unit}" if point.unit else text
+    return values

@@ -159,7 +159,7 @@ def test_adding_or_removing_a_readable_point_changes_the_model_fingerprint():
 def report_for(payload):
     prints = point_fingerprints(payload)
     return {
-        "reportVersion": 4,
+        "reportVersion": 6,
         "model": {
             "sha256": sha256(payload).hexdigest(),
             "fingerprint": model_fingerprint(payload),
@@ -244,7 +244,7 @@ def mutate(path, value):
         (("product",), "Example/Numeric"),
         (("device",), "example/numeric-pilot"),
         (("environment", "carrier"), "example/chassis"),
-        (("reportVersion",), 2),
+        (("reportVersion",), 7),
         (("model", "path"), "models/numeric-pilot.tm.json"),
         (("date",), "2026-11-09T10:00:00Z"),
         (("points",), []),
@@ -309,18 +309,38 @@ def test_fixture_report_matches_its_model():
     assert report == report_for(NUMERIC.read_bytes())
 
 
-def test_version_3_reports_with_product_still_validate():
+@pytest.mark.parametrize("version", [3, 4, 5])
+def test_an_older_report_asks_for_a_new_read(version):
     report = report_for(NUMERIC.read_bytes())
-    report["reportVersion"] = 3
+    report["reportVersion"] = version
+    with pytest.raises(ReportError, match="read the device again"):
+        validate_report(report)
+
+
+@pytest.mark.parametrize("version", [7, "6", None, [6]])
+def test_unknown_report_version_is_rejected(version):
+    report = report_for(NUMERIC.read_bytes())
+    report["reportVersion"] = version
+    with pytest.raises(ReportError, match="unsupported report version"):
+        validate_report(report)
+
+
+def test_a_report_may_name_its_product():
+    report = report_for(NUMERIC.read_bytes())
     report["product"] = "example/numeric-pilot"
     validate_report(report, model=NUMERIC.read_bytes())
 
 
-def test_unknown_report_version_is_rejected():
+def test_a_report_holds_1_to_32_points():
     report = report_for(NUMERIC.read_bytes())
-    report["reportVersion"] = 6
-    with pytest.raises(ReportError, match="unsupported report version"):
+    point = report["points"][0]
+    report["points"] = [{**point, "property": f"p{n}"} for n in range(32)]
+    validate_report(report)
+    report["points"].append({**point, "property": "p32"})
+    with pytest.raises(ReportError, match="/points: .*too long"):
         validate_report(report)
+    report["points"] = report["points"][:1]
+    validate_report(report)
 
 
 def test_present_but_invalid_product_is_still_rejected():
@@ -360,7 +380,6 @@ def identity_model():
 
 def identity_report(payload, **counter):
     report = report_for(payload)
-    report["reportVersion"] = 5
     report["points"][0].update(counter)
     return report
 
@@ -400,38 +419,45 @@ def test_identity_result_follows_json_schema_const(expected, value, result):
     assert identity_result(expected, value) == result
 
 
-def test_a_version_5_report_carries_identity_for_read_const_points():
+def test_a_read_identity_point_carries_its_result_and_constant():
     payload = identity_model()
-    assert REPORT_VERSION == 5
+    assert REPORT_VERSION == 6
     for identity in ("match", "mismatch"):
-        validate_report(identity_report(payload, identity=identity), model=payload)
+        validate_report(
+            identity_report(payload, identity=identity, const=7), model=payload
+        )
+    # The constant is compared like a JSON Schema const.
+    validate_report(
+        identity_report(payload, identity="match", const=7.0), model=payload
+    )
 
     with pytest.raises(ReportError, match="identity is required"):
         validate_report(identity_report(payload), model=payload)
     with pytest.raises(ReportError, match="counter declares no const"):
         validate_report(
-            identity_report(NUMERIC.read_bytes(), identity="match"),
+            identity_report(NUMERIC.read_bytes(), identity="match", const=7),
             model=NUMERIC.read_bytes(),
         )
+    with pytest.raises(ReportError, match="/points/0/const: is not the const"):
+        validate_report(
+            identity_report(payload, identity="match", const=8), model=payload
+        )
+
+
+@pytest.mark.parametrize("alone", [{"identity": "match"}, {"const": 7}])
+def test_identity_and_const_come_together(alone):
+    with pytest.raises(ReportError, match="/points/0: .*dependency"):
+        validate_report(identity_report(identity_model(), **alone))
 
 
 def test_identity_is_only_a_result_of_a_successful_read():
     payload = identity_model()
     failed = identity_report(
-        payload, read="no-response", expected="unchecked", identity="match"
+        payload, read="no-response", expected="unchecked", identity="match", const=7
     )
     with pytest.raises(ReportError):
         validate_report(failed)
-    del failed["points"][0]["identity"]
+    del failed["points"][0]["identity"], failed["points"][0]["const"]
     validate_report(failed, model=payload)
     with pytest.raises(ReportError):
-        validate_report(identity_report(payload, identity="unknown"))
-
-
-def test_identity_needs_report_version_5():
-    report = report_for(identity_model())
-    report["points"][0]["identity"] = "match"
-    with pytest.raises(ReportError, match="Additional properties"):
-        validate_report(report)
-    del report["points"][0]["identity"]
-    validate_report(report, model=identity_model())
+        validate_report(identity_report(payload, identity="unknown", const=7))
