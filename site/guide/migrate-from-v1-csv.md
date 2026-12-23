@@ -1,13 +1,45 @@
 # Migrate from v1 CSV
 
 modpoll 2.x loads v1 CSV configurations: pass them to `--config` as before, and the format is detected from the
-content. Existing v1 commands keep working unchanged. Migrating to profile 1.0 is still recommended for new or
+content. Commands that only read keep working unchanged. **Writing through MQTT needs changes:** see
+[below](#writing-through-mqtt). Migrating to profile 1.0 is still recommended for new or
 heavily edited configurations, because a Thing Model is validated offline, carries access and unit metadata
 explicitly, and is what the ModioHub catalog publishes. modpoll does not call an AI service at runtime.
 
 Convert configurations to profile 1.0 as described in the [modpoll-wot profile](../reference/modpoll-wot/profile.md).
 Profile 0.1 is rejected; migrate its member mapping into Forms and use physical bit addresses. Check the
 executable profile and bundled schemas before using a conversion.
+
+## Writing through MQTT
+
+This is an incompatible change. v1 performs every write command that arrives on the MQTT set topic. modpoll 2.x
+performs none, unless you do both of these:
+
+1. Add `--allow-write` to the command. It needs `--mqtt-host`.
+2. Declare each point that must be written as writable. In a CSV configuration, change `r` or an empty fifth
+   column to `rw`. In a Thing Model, remove `readOnly: true`.
+
+```text
+ref,setpoint,40000,uint16,rw
+```
+
+modpoll then performs only commands that stay inside writable points. It refuses the others and logs the reason:
+
+- A command for a table or an address without a writable point.
+- A command for only a part of a point that spans several registers. Write all its registers in one command.
+- A command for a register of which only some bits are declared writable, because a command always writes the whole
+  register. Declare one more writable point that covers the whole register, for example
+  `ref,control_word,40010,uint16,rw`. **A command then changes all 16 bits, also those that no point describes.**
+  Read in the manual of the device what each bit does before you do this.
+
+In a CSV configuration, `bool` and `bool8` without `:bit` cover only half of a register, so they need such a point too.
+
+```{warning}
+With `--allow-write`, every client that may publish to the set topic can write to the device. Restrict the topic
+in the access control of the broker.
+```
+
+See [MQTT writes](read-a-device.md#mqtt-writes) for the command format and for commands that the broker keeps.
 
 ## Field mapping
 
@@ -41,8 +73,8 @@ executable profile and bundled schemas before using a conversion.
    negative values are valid. A numeric multiplier uses the existing float behavior even if its literal is
    stored as a decimal string. String and bit-group scales that v1 ignored require an explicit review note.
 5. Express access with `readOnly` / `writeOnly`; neither means read/write. DI/IR must be readOnly even when an
-   old sample says rw. Preserve raw command expectations: these flags do not authorize or block MQTT address
-   writes.
+   old sample says rw. With `--allow-write`, a point without `readOnly` can be written through MQTT, so set the
+   flag on every point that must not be written.
 6. Validate every output file offline, then compare known vectors and requests. Review the report before using
    the file on a device. A successful schema check alone cannot certify a vendor register map.
 
@@ -103,8 +135,9 @@ each bit: in the default byte order its items 0-7 are bits 8-15 of the first
 register, and items 8-15 of bool16 are bits 0-7.
 
 Translate r/w/rw to the standard property access flags. DI/IR are read-only:
-report old rw flags and the correction. Do not claim these flags add raw
-MQTT write authorization or inverse engineering-value encoding.
+report old rw flags and the correction. With --allow-write, modpoll lets MQTT
+commands write every property without readOnly, so do not drop an r. Commands
+carry raw register values, not engineering values.
 
 Do not guess unknown types, invalid rw tokens, incomplete rows or duplicate
 effective names. Do not silently omit anything to make validation pass.

@@ -25,6 +25,9 @@ Connect to a Modbus TCP device and publish the data to a remote MQTT broker:
 modpoll --tcp 192.168.1.10 --config examples/modsim.tm.json --mqtt-host broker.emqx.io
 ```
 
+This only publishes. Anyone can use a public broker, so never add `--allow-write` with one: every client could then
+write to your device. See [MQTT writes](#mqtt-writes).
+
 Give the MQTT password in the environment variable `MODPOLL_MQTT_PASSWORD`. `--mqtt-pass` takes precedence over it,
 but arguments are visible in the process list.
 
@@ -72,23 +75,56 @@ simulation data, so modpoll logs a warning when that happens. The value is still
   tunnels.
 - TCP and UDP (`--tcp`, `--udp`) use the `socket` framer; other framers are rejected.
 
-## MQTT data and writes
+## MQTT data
 
 The default topics use the model's `title`: `modpoll/<title>/data` for samples and `modpoll/<title>/set` for
 write commands. The publish, subscribe and diagnostics topic patterns are configurable.
 
-```{warning}
-In the current previews, connecting to a broker with `--mqtt-host` also subscribes to the set topic, so any client
-allowed to publish there can write to the device. Restrict publishing on `modpoll/+/set` in the broker's access
-control, or use a broker only trusted clients can reach.
-```
-
-Writes use literal Modbus PDU addresses and raw values. Holding-register arrays use FC16 and must contain 1–123
-unsigned 16-bit values within the address range. Malformed payloads, invalid or oversized values, ambiguous
-device names and retained messages are ignored and logged. Brokers can clear the retained flag on live
-forwarding, so configure the broker not to retain messages on the set topic; QoS does not make a write exactly
-once.
-
 Points that fail in a poll cycle are omitted from the MQTT output and written as `null` in the JSON snapshot.
 Snapshots from several configuration files are combined and replaced atomically. With `--timestamp`, the
 timestamp is the start of the poll cycle in Unix seconds; a device with a point named `timestamp` cannot use it.
+
+## MQTT writes
+
+modpoll does not write to a device unless you start it with `--allow-write`:
+
+```bash
+modpoll --tcp 192.168.1.10 --config meter.csv --mqtt-host broker.example.com --allow-write
+```
+
+```{warning}
+With `--allow-write`, every client that may publish to the set topic can write to the device. Restrict publishing
+on `modpoll/+/set` in the access control of the broker, or use a broker that only trusted clients can reach.
+```
+
+Publish a command to `modpoll/<title>/set`. It carries a literal Modbus address and raw values:
+
+```json
+{"object_type": "holding_register", "address": 40000, "value": 432}
+```
+
+- `object_type` is `coil` or `holding_register`.
+- `value` is 0, 1, `true` or `false` for a coil, and an unsigned 16-bit number for a register. A list of 1–123
+  numbers writes that many registers in one request.
+
+A command is performed only when it stays inside points declared writable: `w` or `rw` in the fifth column of a CSV
+configuration, or no `readOnly: true` in a Thing Model.
+
+- Every register of the command must belong to writable points with all its bits. A read-only point over the same
+  register does not prevent the write.
+- A point that spans several registers must be written completely, in one command.
+- If only some bits of a register are declared writable, the command is refused, because it would write the whole
+  register. [What to do](migrate-from-v1-csv.md#writing-through-mqtt).
+
+A refused command sends nothing to the device; the log names the device, the table, the address and the reason.
+Malformed or oversized commands, ambiguous device names and retained messages are refused too. At start, modpoll
+logs whether writing is on and how many points are writable.
+
+With QoS 1 or 2 and a fixed client ID (`--mqtt-clientid`, or the host name if you give none), the broker can keep the
+session. It then delivers commands that were published **while modpoll was not connected**, and modpoll performs them
+if it runs with `--allow-write`. Use QoS 0 if old commands must not be performed. Configure the broker not to retain
+messages on the set topic: it may clear the retained flag when it forwards a message. No QoS makes a write exactly
+once.
+
+A command that modsim accepts may be refused here, and the reverse. See
+[Differences between modpoll and modsim](../reference/modpoll/configuration.md#writes-modpoll-and-modsim).

@@ -227,7 +227,13 @@ Start a temporary local broker and a continuously running modpoll process:
 docker run --rm -d --name modpoll-demo-mqtt -p 127.0.0.1:1883:1883 \
   eclipse-mosquitto:2 mosquitto -c /mosquitto-no-auth.conf
 modpoll --interval 0 --rate 1 --tcp 127.0.0.1 --tcp-port 5020 \
-  --config ./output/adam-6024.td.json --mqtt-host 127.0.0.1 --mqtt-port 1883
+  --config ./output/adam-6024.td.json --mqtt-host 127.0.0.1 --mqtt-port 1883 \
+  --allow-write
+```
+
+```{warning}
+With `--allow-write`, every client that may publish to the set topic can write to the device. Use it only with a broker
+that restricts the topic or, as here, that only this computer can reach.
 ```
 
 After modpoll connects, publish a non-retained write to the topic named for the TD's `title`:
