@@ -134,6 +134,7 @@
     {"rule": "import", "field": "/properties/i16_scaled/oneOf/0/tm:ref", "patch": [{"op": "add", "path": "/properties/i16_scaled/oneOf", "value": [{"tm:ref": "https://example.com/base.tm.json#/properties/a"}]}]},
     {"rule": "import", "field": "/schemaDefinitions/a/tm:ref", "patch": [{"op": "add", "path": "/schemaDefinitions", "value": {"a": {"tm:ref": "https://example.com/base.tm.json#/properties/a"}}}]},
     {"rule": "import", "field": "/tm:ref", "patch": [{"op": "add", "path": "/tm:ref", "value": "https://example.com/base.tm.json#/properties/a"}]},
-    {"rule": "security-scheme", "field": "/securityDefinitions/unused/scheme", "patch": [{"op": "add", "path": "/securityDefinitions", "value": {"nosec_sc": {"scheme": "nosec"}, "unused": {"scheme": "basic"}}}]}
+    {"rule": "security-scheme", "field": "/securityDefinitions/unused/scheme", "patch": [{"op": "add", "path": "/securityDefinitions", "value": {"nosec_sc": {"scheme": "nosec"}, "unused": {"scheme": "basic"}}}]},
+    {"rule": "security-undefined", "field": "/security", "patch": [{"op": "add", "path": "/securityDefinitions", "value": {"nosec_sc": {"scheme": "nosec"}}}, {"op": "add", "path": "/security", "value": "missing"}]}
   ]
 }
