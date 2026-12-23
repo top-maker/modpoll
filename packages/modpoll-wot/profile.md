@@ -3,7 +3,10 @@
 modpoll and modsim read Thing Models through `modpoll-wot`, which executes only
 profile 1.0; profiles 0.1 and 0.2 must be [migrated](https://github.com/top-maker/modpoll/blob/v2/packages/modpoll-wot/CONTRACT.md) before use. Package,
 profile and report schema versions are independent. This is a prerelease
-contract: it can still change before the first stable version.
+contract: it can still change before the first stable version. The
+[contract](https://github.com/top-maker/modpoll/blob/v2/packages/modpoll-wot/CONTRACT.md) says what modpoll-wot
+promises from 1.0.0 on. Parts marked *Experimental* here are not part of that promise: they may change in any minor
+version.
 
 ## Source and instances
 
@@ -130,7 +133,9 @@ such as `/properties/power/forms/0/modpoll:scale: unsupported field`.
 | Anywhere else, at any depth, such as a property, its `items` or a security definition | No `modpoll:` or `modv:` field |
 
 Any other field outside Forms and read blocks is accepted when the W3C schemas accept it, and never affects a
-reading. The keys directly inside `properties`, `securityDefinitions`, `schemaDefinitions` and `uriVariables`
+reading. The exceptions are features that this profile does not support: a non-empty `actions`, `events`, `links`,
+`forms`, `uriVariables`, `base`, `tm:optional` or `tm:extends` in the root, and any security scheme other than
+`nosec`, are refused. The keys directly inside `properties`, `securityDefinitions`, `schemaDefinitions` and `uriVariables`
 are names, not fields, so any prefix is allowed there. A property name has 1 to 128 characters, counted as
 Unicode code points. JavaScript's `length` counts UTF-16 units instead; use `[...name].length` there.
 
@@ -180,11 +185,15 @@ neutral. A tag in the standard field `@type` of a property marks the point that 
   of other vocabularies are allowed next to a tag.
 
 This package checks only the form of a tag; the catalog owns the lists of readings. Tags do not contribute to
-fingerprints. `reading_tags(model)` accepts a TM or TD, as a parsed document or exact bytes, and returns
+fingerprints.
+
+*Experimental:* the Python helpers. `reading_tags(model)` accepts a TM or TD, as a parsed document or exact bytes, and returns
 `{property: ReadingTag}` for the readable points that have a tag. A `ReadingTag` has the whole name as `reading`,
 and for a numbered reading the name without the number as `group` and the number as `channel`; both are `None` otherwise.
 
 ## API and CLI
+
+The command line is experimental. The [contract](https://github.com/top-maker/modpoll/blob/v2/packages/modpoll-wot/CONTRACT.md) lists which Python names are stable and which are experimental.
 
 ```python
 from modpoll_wot import load_model, instantiate, export_td
@@ -225,6 +234,8 @@ outputs as `*.generated.td.json` and only TMs are maintained by hand.
 
 ## Actual external Consumer
 
+*Experimental: the `node-wot-0.9.2` export target.*
+
 The `node-wot-0.9.2` export target is verified with pinned @node-wot/core and
 @node-wot/binding-modbus 0.9.2. It emits standard TD Forms, removes acquisition
 metadata and supplies octet-stream length/signed/byteSeq media parameters. The
@@ -253,6 +264,8 @@ value/request equivalence, mixed orders, aliases, holes, UTF-8 byte capacities,
 physical bit offsets, parameters and external read/write round trips.
 
 ### Point tables
+
+*Experimental.*
 
 `project_point_table(tm_bytes)` produces rows in acquisition member order.
 Addresses are zero-based and quantities count the registers or bits read by
@@ -414,6 +427,8 @@ An implementation that exports documents must also copy `modpoll:info` unchanged
 
 ## Verification reports
 
+*Experimental: this section with its subsections, the report schema and the functions named in it.*
+
 A verification report records one reading of a Thing Model on a physical device. Its schema is
 [schemas/verification-report-6.json](https://github.com/top-maker/modpoll/blob/v2/packages/modpoll-wot/modpoll_wot/schemas/verification-report-6.json)
 (JSON Schema 2020-12). It is the only report version accepted: for a report of an older version, read the device
@@ -537,6 +552,8 @@ A receiver may set its own minimum.
 
 ## Tool sessions and Workspace references
 
+*Experimental.*
+
 A tool such as modpoll or modsim signs in to ModioHub with the browser authorization flow
 (OAuth 2.0 device authorization grant) and receives a tool session token that lives 7 days.
 This package only defines where the token is kept and how a Workspace Thing Model is named, so
@@ -555,6 +572,8 @@ that a login made by any tool works for every tool on the same computer. It make
 `load_session`, `save_session`, `forget_session`, `server_url` and `parse_reference` implement this.
 
 ## Simulation data
+
+*Experimental.*
 
 Simulation data describes the values a simulator serves for one device of a
 Thing Model. Its schema is
