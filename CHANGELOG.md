@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.6.3](https://github.com/top-maker/modpoll/compare/v1.6.2...v1.6.3) (2026-12-24)
+
+
+### Documentation
+
+* warn that MQTT clients can write to devices ([4b1eb8a](https://github.com/top-maker/modpoll/commit/4b1eb8ac1260cddd46d051ba5d15baa8d87e8d50))
+
 ## [1.6.2](https://github.com/top-maker/modpoll/compare/v1.6.1...v1.6.2) (2026-10-28)
 
 
