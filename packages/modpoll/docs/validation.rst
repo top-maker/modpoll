@@ -124,7 +124,7 @@ physical RS485. This manual hardware result supplements the automated simulator
 and virtual-terminal tests. It is recorded from the maintainer's confirmation;
 this cleanup did not rerun that hardware test. It covers the tested Eastron setup,
 with other device/platform combinations validated separately. See the Eastron
-contributed TD and vendor documents under ``contrib/eastron/``.
+contributed TD under ``contrib/eastron/``.
 
 
 Post-preview cleanup verification
