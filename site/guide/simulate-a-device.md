@@ -77,6 +77,15 @@ and Docker Compose.
 ## Unconfigured demo
 
 `modsim --comm tcp --port 5020` starts the legacy demonstration datastore; all Unit IDs share its four Modbus
-tables. TCP and UDP use socket framing; UDP listens on loopback. TLS loads `certificates/pymodbus.crt` and
+tables, with literal Modbus addresses:
+
+| Table | Access | Addresses |
+| --- | --- | --- |
+| Coils | Read/write | 0–31 |
+| Discrete inputs | Read-only | 10000–10031 |
+| Input registers | Read-only | 30000–30043 |
+| Holding registers | Read/write | 40000–40043 |
+
+Coil and discrete input blocks contain 32 bits including padding. TCP and UDP use socket framing; UDP listens on loopback. TLS loads `certificates/pymodbus.crt` and
 `certificates/pymodbus.key` from the working directory and does not authenticate clients. Serial supports RTU
 and ASCII; physical serial hardware has not been validated by the local regression suite.

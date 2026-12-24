@@ -57,3 +57,14 @@ uv run --no-sync sphinx-autobuild site site/_build/html
 release tag: a preview to `/v2/`, the newest stable version also to the root. A modpoll-wot release also publishes
 `/vocab/wot-modbus/`. The versions in the three `pyproject.toml` files decide whether the site shows the commands and the
 notice of a preview; pages use `{only} preview`, `{only} stable` and `@modpoll-version@` for that (`site/conf.py`).
+
+### Quickstart pages
+
+The pages `site/guide/quickstart*.md` use a tested set, `site/tested-set.toml`: one published modpoll, one published
+modsim and one [open-modbus-catalog](https://github.com/top-maker/open-modbus-catalog) commit, not the versions of
+this branch. `mise run docs:quickstart` runs their commands (part of `check:full`, needs the network);
+`mise run check` only verifies the marks of the code blocks, which `scripts/quickstart_pages.py` describes.
+
+To move the set forward, change `site/tested-set.toml` and run `mise run docs:quickstart`. Change the versions and the
+commit together: a Thing Model names a profile version, and a tool refuses a profile it does not implement. Then
+read the pages again, as their text may name values, options or behaviour of the old set.
