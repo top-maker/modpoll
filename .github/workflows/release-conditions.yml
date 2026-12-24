@@ -1,0 +1,39 @@
+name: release-conditions
+# Refuses a stable release that does not fulfil the conditions in packages/modpoll-wot/CONTRACT.md or needs something
+# that is not published yet. Each release workflow calls it after its release gate; a preview passes at once. It runs
+# the repository's own tests and npm packages, so it has no permission to publish.
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  conditions:
+    name: conditions
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      checks: read
+      issues: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GIT_TAG: ${{ github.ref_name }}
+    steps:
+      # The comparison with the last preview needs its tag.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+      - name: Print the release plan
+        id: release
+        run: python .github/scripts/release.py plan "$GIT_TAG"
+      - uses: jdx/mise-action@5228313ee0372e111a38da051671ca30fc5a96db # v3.6.3
+        if: ${{ fromJSON(steps.release.outputs.plan).stable }}
+        with:
+          version: '2026.10.1'
+      - name: Require the conditions for stable versions
+        if: ${{ fromJSON(steps.release.outputs.plan).stable }}
+        run: |
+          mise run deps
+          mise exec -- uv run --locked --no-sync python .github/scripts/release.py accept "$GIT_TAG"

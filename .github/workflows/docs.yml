@@ -1,10 +1,11 @@
 name: docs
 
 # Publishes the documentation site of all three packages (DOC-02). A package release, or a manual run, builds it
-# from the release tag and publishes it to /v2/ on gh-pages; the 1.x site at the root and /1.x/ is left alone.
-# Building it with warnings as errors and checking its links are part of check:full (`mise run docs:build`,
-# `docs:links`). A modpoll-wot release also publishes the vocabulary at /vocab/wot-modbus/ from the same
-# checkout. .nojekyll at the root of gh-pages keeps the _static directories served.
+# from the release tag. A preview goes to /v2/ on gh-pages; the newest stable version goes to /v2/ and the root, where
+# former 1.x pages lead to /1.x/. A modpoll-wot release also publishes the vocabulary at /vocab/wot-modbus/. Which
+# paths a tag publishes is decided in .github/scripts/release.py. Building the site with warnings as errors and
+# checking its links are part of check:full (`mise run docs:build`, `docs:links`). .nojekyll at the root of gh-pages
+# keeps the _static directories served.
 on:
   workflow_dispatch:
     inputs:
@@ -26,6 +27,12 @@ jobs:
     name: docs publish
     if: ${{ inputs.tag }}
     runs-on: ubuntu-latest
+    # Shared with the 1.x release flow on main, which writes back a whole copy of gh-pages. The packages of one release
+    # publish at the same time: by default a third run would cancel the one that waits.
+    concurrency:
+      group: modpoll-pages
+      queue: max
+      cancel-in-progress: false
     permissions:
       contents: write
     env:
@@ -42,35 +49,18 @@ jobs:
           cache-dependency-glob: uv.lock
       - run: uv sync --locked --only-group docs
       - run: uv run --no-sync sphinx-build -W --keep-going -b html -d "$RUNNER_TEMP/doctrees" site "$RUNNER_TEMP/html"
-      # The vocabulary is a machine identifier outside the version tree. Files of earlier contract versions are
-      # never removed.
-      - name: Collect the vocabulary
-        if: ${{ startsWith(inputs.tag, 'modpoll-wot-v') }}
-        run: |
-          vocab="$RUNNER_TEMP/vocab"
-          cp -r packages/modpoll-wot/vocab/wot-modbus "$vocab"
-          cp packages/modpoll-wot/modpoll_wot/schemas/acquisition-1.0.json "$vocab/"
-          cp packages/modpoll-wot/profile.md "$vocab/contract-1.0.txt"
+      # The scripts of the commit this workflow runs from, so that an earlier tag can be published again.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          path: tools
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: gh-pages
           path: pages
-      # Replaces /v2/ only. The packages of one release batch publish at the same time, so a rejected push is
-      # retried on top of the other one.
       - name: Publish to gh-pages
-        working-directory: pages
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          for attempt in 1 2 3 4 5; do
-            git fetch -q origin gh-pages
-            git reset -q --hard origin/gh-pages
-            rsync -a --delete "$RUNNER_TEMP/html/" v2/
-            if [ -d "$RUNNER_TEMP/vocab" ]; then rsync -a "$RUNNER_TEMP/vocab/" vocab/wot-modbus/; fi
-            git add -A v2 vocab
-            if git diff --cached --quiet; then exit 0; fi
-            git commit -q -m "docs: publish from $TAG"
-            if git push -q origin HEAD:gh-pages; then exit 0; fi
-            sleep $((attempt * 5))
-          done
-          exit 1
+          git -C pages config user.name "github-actions[bot]"
+          git -C pages config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          python tools/.github/scripts/publish.py docs "$TAG" --html "$RUNNER_TEMP/html" --pages pages --source .

@@ -28,7 +28,7 @@ jobs:
       - id: release
         run: |
           git_tag="$GITHUB_REF_NAME"
-          git merge-base --is-ancestor "refs/tags/$git_tag^{commit}" origin/v2
+          python "$GITHUB_WORKSPACE/.github/scripts/release.py" branch "$git_tag"
           tag="${git_tag#modpoll-}"
           image_version="${tag#v}"
           {
@@ -41,9 +41,18 @@ jobs:
   gate:
     name: modpoll release gate
     uses: ./.github/workflows/check.yml
+  # Only a stable version has conditions (.github/scripts/release.py accept).
+  conditions:
+    name: modpoll release conditions
+    needs: gate
+    permissions:
+      contents: read
+      checks: read
+      issues: read
+    uses: ./.github/workflows/release-conditions.yml
   publish:
     name: modpoll release publish
-    needs: [candidate, gate]
+    needs: [candidate, gate, conditions]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -57,7 +66,7 @@ jobs:
       - uses: ./.github/actions/setup-uv
         with:
           package: modpoll
-      - name: Require an accepted v2 preview candidate
+      - name: Require an accepted candidate
         env:
           GH_TOKEN: ${{ github.token }}
           GIT_TAG: ${{ needs.candidate.outputs.git-tag }}
@@ -81,19 +90,18 @@ jobs:
           GIT_TAG: ${{ needs.candidate.outputs.git-tag }}
         run: python "$GITHUB_WORKSPACE/.github/scripts/release.py" pypi "$GIT_TAG"
       - name: Publish application to PyPI
-        if: steps.pypi.outputs.state == 'absent'
+        if: steps.pypi.outputs.files
+        env:
+          FILES: ${{ steps.pypi.outputs.files }}
         # Trusted Publishing: PyPI accepts this workflow's OIDC identity; no token is stored.
-        run: uv publish --no-progress --trusted-publishing always dist/*
-      - name: Record functional prerelease
+        run: |
+          # shellcheck disable=SC2086 # a list of paths without spaces
+          uv publish --no-progress --trusted-publishing always $FILES
+      - name: Publish the GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
           GIT_TAG: ${{ needs.candidate.outputs.git-tag }}
-          TAG: ${{ needs.candidate.outputs.tag }}
-        run: |
-          if ! gh release view "$GIT_TAG" >/dev/null 2>&1; then
-            gh release create "$GIT_TAG" --verify-tag --prerelease --latest=false --title "Modpoll ${TAG#v} — WoT configuration preview" --notes-file docs/preview-notes.md
-          fi
-          gh release upload "$GIT_TAG" dist/*
+        run: python "$GITHUB_WORKSPACE/.github/scripts/publish.py" github "$GIT_TAG" --dist dist
   image:
     name: modpoll release image
     needs: [candidate, publish]
@@ -109,24 +117,13 @@ jobs:
           registry: ${{ vars.DOCKER_REGISTRY }}
           username: ${{ vars.DOCKER_USERNAME }}
           password: ${{ secrets.DOCKER_PASSWORD }}
-      - name: Publish explicit preview image only
+      - name: Publish the image
         env:
+          GH_TOKEN: ${{ github.token }}
           REGISTRY: ${{ vars.DOCKER_REGISTRY }}
           OWNER: ${{ vars.DOCKER_USERNAME }}
-          TAG: ${{ needs.candidate.outputs.tag }}
           GIT_TAG: ${{ needs.candidate.outputs.git-tag }}
-          IMAGE_VERSION: ${{ needs.candidate.outputs.image-version }}
-        run: |
-          python "$GITHUB_WORKSPACE/.github/scripts/release.py" version "$GIT_TAG" --root "$GITHUB_WORKSPACE"
-          image="$REGISTRY/$OWNER/modpoll:$IMAGE_VERSION"
-          # The image installs from the workspace lock, so it builds from the repository root.
-          if docker buildx imagetools inspect "$image" >/dev/null 2>&1; then
-            docker run --rm "$image" | grep -Fx "v${TAG#v}"
-          else
-            docker buildx build --load --platform linux/amd64 -f Dockerfile -t modpoll-preview-smoke ../..
-            docker run --rm modpoll-preview-smoke | grep -Fx "v${TAG#v}"
-            docker buildx build --platform linux/amd64,linux/arm64 -f Dockerfile -t "$image" --push ../..
-          fi
+        run: python "$GITHUB_WORKSPACE/.github/scripts/publish.py" image "$GIT_TAG" --image "$REGISTRY/$OWNER/modpoll"
   docs:
     name: modpoll release docs
     needs: [candidate, publish]
