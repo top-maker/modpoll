@@ -2,6 +2,7 @@
 
 The versions of the three packages decide whether this is the site of a preview or of stable versions. In the pages,
 `@modpoll-version@` stands for the version of modpoll, and `{only} preview` and `{only} stable` choose the text.
+The quickstart pages use the tested set of tested-set.toml instead (`@tested-modpoll@`, `@catalog-commit@`).
 """
 
 from pathlib import Path
@@ -19,6 +20,7 @@ versions = {
     name: read_toml(f"packages/{name}/pyproject.toml")["project"]["version"]
     for name in ("modpoll", "modsim", "modpoll-wot")
 }
+tested = read_toml("site/tested-set.toml")
 preview = any(re.search("[a-z]", version) for version in versions.values())
 tags.add("preview" if preview else "stable")  # noqa: F821 # defined by Sphinx
 
@@ -84,6 +86,8 @@ linkcheck_ignore = [
 def insert_versions(app, docname, source):
     for name, version in versions.items():
         source[0] = source[0].replace(f"@{name}-version@", version)
+    for token, name in (("tested-modpoll", "modpoll"), ("tested-modsim", "modsim"), ("catalog-commit", "catalog")):
+        source[0] = source[0].replace(f"@{token}@", tested[name])
 
 
 def setup(app):

@@ -14,6 +14,7 @@ def site(tmp_path, modpoll, modsim, wot):
     """The settings of conf.py, the chosen tag and the source of the installation page for these versions."""
     (tmp_path / "site").mkdir()
     shutil.copy(ROOT / "site/conf.py", tmp_path / "site")
+    shutil.copy(ROOT / "site/tested-set.toml", tmp_path / "site")
     shutil.copy(ROOT / "pyproject.toml", tmp_path)
     for name, version in zip(PACKAGES, (modpoll, modsim, wot)):
         folder = tmp_path / "packages" / name

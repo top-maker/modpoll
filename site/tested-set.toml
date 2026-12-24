@@ -1,0 +1,6 @@
+# The tested set of the quickstart pages (guide/quickstart*.md): published tool versions and the open-modbus-catalog
+# commit whose Thing Models they read. The pages use @tested-modpoll@, @tested-modsim@ and @catalog-commit@.
+# The three move together (README.md, "Quickstart pages"). `mise run docs:quickstart` tests them.
+modpoll = "2.0.0a15"
+modsim = "2.0.0a17"
+catalog = "c6682557f34b48ce8b85fca73f5220fc0febd21d"

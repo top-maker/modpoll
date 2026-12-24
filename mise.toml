@@ -127,6 +127,7 @@ run = [
   { task = "release:rehearse", args = ["1.0.0", "2.0.0", "2.0.0", "1.1.0a1", "2.1.0a1", "2.1.0a1"] },
   { task = "docs:build" },
   { task = "docs:links" },
+  { task = "docs:quickstart" },
 ]
 
 [tasks."check:history"]
@@ -527,6 +528,10 @@ export UV_PROJECT_ENVIRONMENT="$work/.venv"
 uv sync --quiet --locked --only-group docs --python 3.14
 uv run --no-sync sphinx-build -W --keep-going -b html -d "$work/doctrees" site "$work/html"
 """
+
+[tasks."docs:quickstart"]
+description = "Run the commands of the quickstart pages (site/guide/quickstart*.md) as written, with the tested set of published versions; part of check:full (needs network; Linux or macOS)"
+run = "uv run --locked --no-sync python scripts/quickstart_pages.py"
 
 [tasks."docs:links"]
 description = "Check the links of the documentation site, in a temporary Python 3.14 environment; part of check:full (needs network)"
