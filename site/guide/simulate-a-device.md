@@ -28,6 +28,10 @@ modsim --config device.tm.json --port 5020 --data snapshot.json
 See [model-driven simulation](../reference/modsim/model-driven-simulation.md) for the supported profile, codecs,
 constraints and behavior scripts.
 
+Without `--data`, points with a [reading tag](../reference/modpoll-wot/profile.md#reading-tags) have
+[typical values](../reference/modsim/model-driven-simulation.md#typical-values) that agree with each other, such as the
+voltage, current, power and energy of a meter. Other points start at zero or at the default of the model.
+
 ## Change values and simulate faults from a test
 
 With `--control 8080`, a test program can read, set and release the points over HTTP while a Modbus client reads

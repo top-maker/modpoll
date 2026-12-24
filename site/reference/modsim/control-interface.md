@@ -52,7 +52,7 @@ When the answer arrives, the change is complete: the next Modbus request sees it
   reset or replaced. Generators, bindings and scripts do not change it.
 - **Other points do not change with it.** A point bound to a set point keeps following the simulated value, and
   scripts do not see the set value.
-- **A released point follows its generator, binding or script again,** also when a client has written it. A point
+- **A released point follows its generator, binding, script or calculated value again,** also when a client has written it. A point
   without any of these returns to the value it had without the interface: its initial value or the last value a client wrote.
 
 ## Simulate faults

@@ -34,8 +34,7 @@ def simulator(tmp_path, transport, model=MODEL, data=DATA):
         "modsim",
         "--config",
         str(model),
-        "--data",
-        str(data),
+        *(["--data", str(data)] if data else []),
     ]
     port = free_port() if transport == "tcp" else None
     command += ["--port", str(port)] if port else ["--serial", "pty"]

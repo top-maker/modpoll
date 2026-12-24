@@ -8,7 +8,9 @@ from typing import Any
 from modpoll_wot import load_simulation_data
 from modpoll_wot import load_document
 
+from .readings import Readings
 from .sources import is_remote, local_path, remote_document
+from .wot import FALLBACK
 
 logger = logging.getLogger(__name__)
 
@@ -39,7 +41,7 @@ def resolve_data(document: dict, device: Any, title: str) -> dict:
     )
     if loaded.unread:
         logger.warning(
-            "%s: snapshot points without a value keep their defaults: %s",
+            "%s: snapshot points without a value keep their defaults or typical values: %s",
             title,
             ", ".join(loaded.unread),
         )
@@ -113,6 +115,14 @@ def apply_data(args: Any) -> None:
 
     initial.update(parse_parameters(args.initial))
     device.set_many(initial)
+    origins = args.model_initialization["origins"]
+    start_readings(
+        device,
+        {name for name, origin in origins.items() if origin != FALLBACK}
+        | initial.keys()
+        | targets,
+        origins,
+    )
     script = args.script
     if script:
         if not args.allow_scripts:
@@ -122,7 +132,6 @@ def apply_data(args: Any) -> None:
         )
     device.hook("initialize")
     device.advance(0.0, 0.0)
-    origins = args.model_initialization["origins"]
     for name in spec.get("initial", {}):
         origins[name] = "data initial"
     for name in parse_parameters(args.initial):
@@ -137,6 +146,21 @@ def apply_data(args: Any) -> None:
     args.model_initialization["values"] = {
         name: device.get(name) for name in device.members
     }
+
+
+def start_readings(device: Any, given: set[str], origins: dict[str, str]) -> None:
+    """Give tagged points a value that neither the user, the data nor the model gives."""
+    readings = Readings(device, given)
+    for name in readings.start():
+        origins[name] = "reading tag"
+    if readings.points:
+        device.readings = readings
+    if readings.unknown:
+        logger.warning(
+            "%s: points whose reading tag gives no value keep their defaults: %s",
+            device.name,
+            ", ".join(readings.unknown),
+        )
 
 
 def configure_devices(args: Any) -> list:

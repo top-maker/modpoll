@@ -9,6 +9,8 @@ from pymodbus.simulator import DataType, SimData, SimDevice
 
 from .sources import model_document
 
+# The origin of a value that neither the user nor the model gives.
+FALLBACK = "synthetic type/constraint fallback"
 TABLES = ("coil", "discrete_input", "holding_register", "input_register")
 FUNCTIONS = {
     1: "coil",
@@ -120,7 +122,7 @@ def configure(args: Any) -> SimDevice:
             if name in overrides
             else next(
                 (key for key in ("const", "default", "enum") if key in schema),
-                "synthetic type/constraint fallback",
+                FALLBACK,
             )
         )
     device.validate_cells(set(assigned))

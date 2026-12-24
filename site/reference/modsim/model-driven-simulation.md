@@ -42,6 +42,36 @@ NUL (consumers strip trailing NULs). Physical bit arrays have their declared
 length. No engineering-unit conversion is guessed for raw ADAM
 channels. Profile 1.0 is required; the unconfigured demonstration is unchanged.
 
+## Typical values
+
+A point with a [reading tag](../modpoll-wot/profile.md#reading-tags) has a believable value without a data file. The
+first of these that gives a value for a point is used:
+
+1. `--initial`
+2. simulation data
+3. the model: `const`, `default` or the first `enum` value
+4. the reading tag
+5. zero, or the nearest value that the point allows
+
+A value that you set through the [control interface](control-interface.md) or that a client writes replaces the present one.
+
+| Reading | Value |
+| --- | --- |
+| Voltage, current, power factor, frequency | About 230 V between phase and neutral, 5 A, 0.95 and 50 Hz, or a smaller or larger level when the points cannot hold these; the phases differ a little |
+| Line-to-line voltage | Calculated from the phase voltages; about 400 V when the model has none |
+| Active, reactive and apparent power | Calculated from voltage, current and power factor, per phase and in total |
+| Active and reactive energy | Rises with the power, export instead of import when the power is negative; a total is the sum of its tariffs, and tariff 1 counts |
+| Analog inputs and outputs | A different value for each channel, inside `minimum` and `maximum` |
+| Digital inputs and outputs | On and off in turn, starting with on |
+
+- Units such as W, kW and MW are converted. Each value is the nearest one that its point can show.
+- Calculated values follow voltages, currents and power factors from your data, generators or scripts, once per `tick`.
+- A value that you give stays as it is, even if it contradicts the others. To choose the power, give the current instead.
+- Without a power factor in the model, 0.95 is used. A current without a voltage point uses the average of the other
+  phases, or 230 V.
+- A counter that reaches the highest value of its point stays there.
+- When modsim does not know a tag or its unit, the point stays as it is without a tag, and the start log names it.
+
 ## Managed deployments
 
 For repeatable startup and runtime updates, use deployment version 2 and
@@ -74,7 +104,7 @@ Version `"1"` fields:
 
 Simulation data carries no code. A modpoll `--export` snapshot is accepted as
 well: the entry titled like the model, or the only entry, becomes `initial`;
-points modpoll could not read (`null`) keep their defaults and are logged.
+points modpoll could not read (`null`) keep their defaults or typical values and are logged.
 Scaled values are accepted when they are exact decimal multiples of the
 multiplier or exactly the float modpoll exports, so a snapshot replays
 unchanged.
@@ -89,11 +119,12 @@ satisfy the model's schema and raw encoding bounds. Unknown properties are error
 Binding chains and cycles are rejected; use a script for ordered dependencies.
 
 Initialization order: model defaults/type fallback → data `initial` →
-CLI `--initial` → script `initialize` → first dynamic update at elapsed 0.
+CLI `--initial` → [typical values](#typical-values) of points without a value → script `initialize` → first dynamic update at elapsed 0.
 Single-device startup logs include the final initialized values; raw values are
 synthetic unless the contribution explicitly documents their source.
 
-On each tick: generators → script `tick` → bindings. Modbus writes validate the
+On each tick: generators → script `tick` → bindings → calculated typical values. A point that a script has set
+is no longer calculated. Modbus writes validate the
 whole request, then run `on_write` and bindings before responding. Invalid write
 requests or failed write hooks roll back register changes. Partial register
 writes re-decode every overlapping property, including properties whose first
