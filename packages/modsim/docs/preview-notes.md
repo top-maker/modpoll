@@ -1,6 +1,7 @@
-# Modsim 2.0.0a18 preview
+# Modsim 2.0.0a19 preview
 
-## Not in 2.0.0a18 yet
+Modsim 2.0.0a19 pins modpoll-wot 0.8.0a2. Coming from 2.0.0a17 or older, also read the notes of 2.0.0a18 below: Thing
+Models need changes, those of the Open Modbus Catalog included.
 
 - **Removed:** `--store`, `--slaves` and `--context`. Only their default values were ever accepted; delete them from scripts, or modsim
   exits with code 2.
@@ -13,12 +14,14 @@
   model gives one. In a meter, power, line-to-line voltage and energy are calculated from voltage, current and power factor, and
   the energy rises while modsim runs. The start log names tagged points that modsim has no value for. Values from data files stay
   the same. To keep a tagged point at 0, give it the value 0 with `--initial` or in the data file.
-- **New:** Thing Models can state a constant that is added after the multiplier: `modpoll:valueOffset`. modsim 2.0.0a18 and
-  older refuse a document that uses it.
+- **New:** Thing Models can state a constant that is added after the multiplier: `modpoll:valueOffset`. The first versions
+  that read it are modsim 2.0.0a19, modpoll 2.0.0a17 and modpoll-wot 0.8.0a2; older ones refuse a document that uses it.
 - **New:** `examples/client-ci` in the modsim source is a test suite for a Modbus client, with a CI workflow to copy. The guide
   "Test a Modbus client" describes it.
 - **Changed:** with `--config` or `up`, modsim answers every request when a TCP client sends several without waiting for the
   answers. Before, some could stay unanswered.
+
+## Modsim 2.0.0a18 preview
 
 Modsim 2.0.0a18 pins modpoll-wot 0.8.0a1, which defines profile 1.0 of the Thing Model format. The simulator itself serves the
 same values as before, but **documents need changes.**

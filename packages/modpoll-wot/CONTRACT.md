@@ -78,7 +78,7 @@ modpoll 1.x included, gets fixes for wrong readings and security problems for 6 
 
 ## What changed and what you must do
 
-### After 0.8.0a1
+### 0.8.0a2
 
 | What changed | What you must do |
 | --- | --- |
