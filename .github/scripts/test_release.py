@@ -81,6 +81,7 @@ def test_the_release_runs_check_full_before_publishing(package):
     checks = release.PACKAGES[package].checks
     assert checks <= produced.keys()
     assert f"{package} release gate / check:full" in checks
+    assert f"{package} release conditions / conditions" in checks
     assert "${{" not in " ".join(checks)
     needs = yaml.safe_load(workflow.read_text())["jobs"]["publish"]["needs"]
     assert {produced[name] for name in checks} <= set(
@@ -95,6 +96,25 @@ def test_docs_publish_runs_only_for_a_release_tag():
     assert jobs["publish"]["if"] == "${{ inputs.tag }}"
 
 
+def test_the_check_workflow_names_the_release_branch():
+    # GitHub allows no expression in a branch filter, so check.yml repeats the setting.
+    workflow = yaml.safe_load((WORKFLOWS / "check.yml").read_text())
+    branch = release.release_branch()
+    assert workflow[True]["pull_request"]["branches"] == [branch, "main"]
+    assert workflow["jobs"]["check"]["if"] == f"github.base_ref == '{branch}'"
+    assert workflow["jobs"]["check-full"]["if"] == f"github.base_ref != '{branch}'"
+
+
+def test_the_documentation_shares_the_lock_of_the_1x_release_flow():
+    # The 1.x flow on main writes back a whole copy of gh-pages in the group `modpoll-pages`.
+    job = yaml.safe_load((WORKFLOWS / "docs.yml").read_text())["jobs"]["publish"]
+    assert job["concurrency"] == {
+        "group": "modpoll-pages",
+        "queue": "max",
+        "cancel-in-progress": False,
+    }
+
+
 def test_modsim_is_also_accepted_on_every_operating_system():
     checks = release.PACKAGES["modsim"].checks
     for system in ("ubuntu-latest", "macos-latest", "windows-latest"):
@@ -107,10 +127,11 @@ def test_tags_name_their_package_and_a_version_it_releases():
     # The longest package name wins: this is modpoll-wot, not modpoll.
     assert release.parse_tag("modpoll-wot-v0.7.0a1")[::2] == ("modpoll-wot", "0.7.0a1")
     assert release.parse_tag("modpoll-wot-v1.0.0")[::2] == ("modpoll-wot", "1.0.0")
+    assert release.parse_tag("modpoll-v2.0.0")[::2] == ("modpoll", "2.0.0")
     for tag in (
         "v2.0.0a12",
         "modpoll-v1.6.2",
-        "modsim-v2.0.0",
+        "modsim-v1.0.2",
         "modsim-v2.0.0a1-extra",
         "other-v1.0.0",
     ):
@@ -181,17 +202,19 @@ def test_pypi_holds_nothing_or_exactly_the_built_files(tmp_path):
     def missing(url):
         raise not_found()
 
-    assert release.pypi_state("pkg", "1.0", local, fetch=missing) == "absent"
+    assert release.missing_files("pkg", "1.0", local, fetch=missing) == sorted(local)
     published = {
         "urls": [{"filename": n, "digests": {"sha256": d}} for n, d in local.items()]
     }
-    assert (
-        release.pypi_state("pkg", "1.0", local, fetch=lambda url: published)
-        == "identical"
-    )
+    assert release.missing_files("pkg", "1.0", local, fetch=lambda url: published) == []
+    # An upload that broke off after the first file continues with the other one.
+    first = {"urls": published["urls"][:1]}
+    assert release.missing_files("pkg", "1.0", local, fetch=lambda url: first) == [
+        published["urls"][1]["filename"]
+    ]
     other = {"urls": [{"filename": "pkg-1.0.tar.gz", "digests": {"sha256": "0" * 64}}]}
     with pytest.raises(ValueError, match="other files"):
-        release.pypi_state("pkg", "1.0", local, fetch=lambda url: other)
+        release.missing_files("pkg", "1.0", local, fetch=lambda url: other)
     (tmp_path / "pkg-1.0-py3-none-any.whl").unlink()
     with pytest.raises(ValueError, match="one wheel and one sdist"):
         release.local_artifacts(tmp_path)

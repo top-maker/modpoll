@@ -29,3 +29,8 @@ docs = { requires-python = ">=3.13" }
 modpoll = { workspace = true }
 modsim = { workspace = true }
 modpoll-wot = { workspace = true }
+
+# The branch the three packages are released from, read by .github/scripts/release.py and site/conf.py. The pull
+# request filter in .github/workflows/check.yml cannot read it and repeats the name.
+[tool.release]
+branch = "v2"

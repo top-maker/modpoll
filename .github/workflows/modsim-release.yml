@@ -32,6 +32,17 @@ jobs:
     if: github.event_name == 'push'
     uses: ./.github/workflows/check.yml
 
+  # Only a stable version has conditions (.github/scripts/release.py accept).
+  conditions:
+    name: modsim release conditions
+    needs: gate
+    if: github.event_name == 'push'
+    permissions:
+      contents: read
+      checks: read
+      issues: read
+    uses: ./.github/workflows/release-conditions.yml
+
   # The installed-wheel acceptance on three operating systems, which check:full cannot run locally.
   single-device:
     name: modsim release single-device
@@ -40,7 +51,7 @@ jobs:
 
   publish:
     name: modsim release publish
-    needs: [gate, single-device]
+    needs: [gate, conditions, single-device]
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
     permissions:
@@ -77,18 +88,18 @@ jobs:
           GIT_TAG: ${{ github.ref_name }}
         run: python "$GITHUB_WORKSPACE/.github/scripts/release.py" pypi "$GIT_TAG"
       - name: Publish PyPI package
-        if: steps.registry.outputs.state == 'absent'
+        if: steps.registry.outputs.files
+        env:
+          FILES: ${{ steps.registry.outputs.files }}
         # Trusted Publishing: PyPI accepts this workflow's OIDC identity; no token is stored.
-        run: uv publish --no-progress --trusted-publishing always dist/*
-      - name: Publish GitHub prerelease
+        run: |
+          # shellcheck disable=SC2086 # a list of paths without spaces
+          uv publish --no-progress --trusted-publishing always $FILES
+      - name: Publish the GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
           GIT_TAG: ${{ github.ref_name }}
-        run: |
-          if ! gh release view "$GIT_TAG" >/dev/null 2>&1; then
-            gh release create "$GIT_TAG" --verify-tag --prerelease --latest=false --title "Modsim ${GIT_TAG#modsim-v}" --notes-file docs/preview-notes.md
-          fi
-          gh release upload "$GIT_TAG" dist/*
+        run: python "$GITHUB_WORKSPACE/.github/scripts/publish.py" github "$GIT_TAG" --dist dist
 
   image:
     name: modsim release image
@@ -105,13 +116,13 @@ jobs:
           registry: ${{ vars.DOCKER_REGISTRY }}
           username: ${{ vars.DOCKER_USERNAME }}
           password: ${{ secrets.DOCKER_PASSWORD }}
-      - name: Publish explicit preview image
+      - name: Publish the image
         env:
+          GH_TOKEN: ${{ github.token }}
           REGISTRY: ${{ vars.DOCKER_REGISTRY }}
           USERNAME: ${{ vars.DOCKER_USERNAME }}
           GIT_TAG: ${{ github.ref_name }}
-        # The image installs from the workspace lock, so it builds from the repository root.
-        run: docker buildx build --platform linux/amd64,linux/arm64 -f Dockerfile -t "$REGISTRY/$USERNAME/modsim:${GIT_TAG#modsim-v}" --push ../..
+        run: python "$GITHUB_WORKSPACE/.github/scripts/publish.py" image "$GIT_TAG" --image "$REGISTRY/$USERNAME/modsim"
 
   docs:
     name: modsim release docs

@@ -18,9 +18,19 @@ jobs:
     name: modpoll-wot release gate
     uses: ./.github/workflows/check.yml
 
+  # Only a stable version has conditions (.github/scripts/release.py accept).
+  conditions:
+    name: modpoll-wot release conditions
+    needs: gate
+    permissions:
+      contents: read
+      checks: read
+      issues: read
+    uses: ./.github/workflows/release-conditions.yml
+
   publish:
     name: modpoll-wot release publish
-    needs: gate
+    needs: [gate, conditions]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -30,7 +40,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0
-      - name: Require an accepted v2 candidate
+      - name: Require an accepted candidate
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -46,9 +56,13 @@ jobs:
         id: pypi
         run: python .github/scripts/release.py pypi "$GITHUB_REF_NAME"
       - name: Publish to PyPI
-        if: steps.pypi.outputs.state == 'absent'
+        if: steps.pypi.outputs.files
+        env:
+          FILES: ${{ steps.pypi.outputs.files }}
         # Trusted Publishing: PyPI accepts this workflow's OIDC identity; no token is stored.
-        run: uv publish --no-progress --trusted-publishing always packages/modpoll-wot/dist/*
+        run: |
+          # shellcheck disable=SC2086 # a list of paths without spaces
+          uv publish --no-progress --trusted-publishing always $FILES
       - name: Verify the registry installation
         timeout-minutes: 15
         run: |
@@ -61,12 +75,10 @@ jobs:
             sleep 30
           done
           exit 1
-      - name: Record a GitHub prerelease
+      - name: Publish the GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 ||
-            gh release create "$GITHUB_REF_NAME" packages/modpoll-wot/dist/* --verify-tag --prerelease --title "modpoll-wot $VERSION" --notes "See packages/modpoll-wot/CONTRACT.md and profile.md at this tag."
+        run: python .github/scripts/publish.py github "$GITHUB_REF_NAME" --dist packages/modpoll-wot/dist
 
   docs:
     name: modpoll-wot release docs

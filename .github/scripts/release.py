@@ -4,19 +4,25 @@
 
 The other commands take the release tag, `<package>-v<version>` (for example `modsim-v2.0.0a14`):
 
+    release.py plan TAG [--releases FILE] print as JSON everything the release publishes
     release.py version TAG [--root DIR]   the tag matches the package metadata
-    release.py guard TAG                  version, commit on v2 and the release gate succeeded on that commit
-    release.py pypi TAG                   PyPI has no files for the version yet, or exactly these files
+    release.py branch TAG                 the tagged commit is on the release branch
+    release.py accept TAG                 a stable release fulfils its conditions; a preview has none
+    release.py guard TAG                  version, branch and the release gate succeeded on that commit
+    release.py pypi TAG                   which of the built files PyPI does not hold yet
     release.py download TAG --directory DIR   wait for the published wheel and verify its digest
 
 `conditions` checks the checked-out commit (CONTRACT.md) and exits non-zero unless every condition holds; it
 publishes nothing. Other scripts call `check_conditions`, which never raises because of a result.
 
+`plan_release` takes every decision of a release from the tag and the existing GitHub releases; publish.py and the
+workflows only carry the plan out. `--releases` reads the list from a file with the JSON of GitHub's releases API.
+
 The commands work from any directory: package paths are relative to the repository root.
 """
 
 import argparse
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 import hashlib
 import http.client
 import json
@@ -35,8 +41,9 @@ except ModuleNotFoundError:  # Python 3.10
     import tomli as tomllib
 
 ROOT = Path(__file__).resolve().parents[2]
-PREVIEW = r"2\.[0-9]+\.[0-9]+(?:a|b|rc)[0-9]+"
-ANY = r"[0-9]+\.[0-9]+\.[0-9]+(?:(?:a|b|rc)[0-9]+)?"
+SUFFIX = r"(?:(?:a|b|rc)[0-9]+)?"
+TWO = r"2\.[0-9]+\.[0-9]+" + SUFFIX
+ANY = r"[0-9]+\.[0-9]+\.[0-9]+" + SUFFIX
 REPOSITORY = "top-maker/modpoll"
 # Open `bug` issues that do not describe a reading error of 2.x: [{"issue": 1, "reason": "..."}]
 EXCEPTIONS = ".github/known-reading-error-exceptions.json"
@@ -51,10 +58,16 @@ NO_READING_ERROR = "No reading error of 2.x is known (open issues labelled bug)"
 
 
 # Each release workflow first runs its release gate, `<package> release gate`, which calls the check workflow:
-# `mise run check:full` on the release commit. GitHub names a called workflow's check runs
-# `<calling job> / <called job>`.
+# `mise run check:full` on the release commit. Then `<package> release conditions` runs `release.py accept`.
+# GitHub names a called workflow's check runs `<calling job> / <called job>`.
 def gate(package, *extra):
-    return frozenset({f"{package} release gate / check:full", *extra})
+    return frozenset(
+        {
+            f"{package} release gate / check:full",
+            f"{package} release conditions / conditions",
+            *extra,
+        }
+    )
 
 
 @dataclass(frozen=True)
@@ -65,17 +78,31 @@ class Package:
     # package's release workflow. Check names are unique across the repository's workflows;
     # test_release.py proves each one is produced by that workflow and is needed by its publish job.
     checks: frozenset
+    title: str
+    preview_title: str
     module: str | None = None
+    image: bool = False
+    # The output of a container without arguments, checked before the image is published.
+    image_prints: str | None = None
+    vocabulary: bool = False
 
     def path(self, root=ROOT):
         return Path(root) / self.directory
 
 
 PACKAGES = {
-    "modpoll": Package("packages/modpoll", PREVIEW, gate("modpoll")),
+    "modpoll": Package(
+        "packages/modpoll",
+        TWO,
+        gate("modpoll"),
+        title="Modpoll {version}",
+        preview_title="Modpoll {version} — WoT configuration preview",
+        image=True,
+        image_prints="v{version}",
+    ),
     "modsim": Package(
         "packages/modsim",
-        PREVIEW,
+        TWO,
         # The installed-wheel acceptance on three operating systems cannot run in a local mise task.
         gate(
             "modsim",
@@ -84,10 +111,21 @@ PACKAGES = {
                 for system in ("ubuntu-latest", "macos-latest", "windows-latest")
             ),
         ),
+        title="Modsim {version}",
+        preview_title="Modsim {version}",
         module="modsim/__init__.py",
+        image=True,
     ),
-    "modpoll-wot": Package("packages/modpoll-wot", ANY, gate("modpoll-wot")),
+    "modpoll-wot": Package(
+        "packages/modpoll-wot",
+        ANY,
+        gate("modpoll-wot"),
+        title="modpoll-wot {version}",
+        preview_title="modpoll-wot {version}",
+        vocabulary=True,
+    ),
 }
+WOT_PREVIEW_NOTES = "See packages/modpoll-wot/CONTRACT.md and profile.md at this tag."
 
 
 def parse_tag(tag):
@@ -99,10 +137,135 @@ def parse_tag(tag):
             if re.fullmatch(PACKAGES[name].versions, version):
                 return name, PACKAGES[name], version
             raise ValueError(
-                f"{tag}: {version} is not a version {name} releases from v2"
+                f"{tag}: {version} is not a version {name} releases from this branch"
             )
     raise ValueError(
         f"{tag}: expected <package>-v<version> for one of {sorted(PACKAGES)}"
+    )
+
+
+def release_branch(root=ROOT):
+    """The branch the three packages are released from: `[tool.release]` in the root pyproject.toml."""
+    text = (Path(root) / "pyproject.toml").read_text(encoding="utf-8")
+    return tomllib.loads(text)["tool"]["release"]["branch"]
+
+
+def is_stable(version):
+    return re.fullmatch(r"[0-9.]+", version) is not None
+
+
+def version_key(version):
+    """Order versions; a preview comes before its stable version."""
+    match = re.fullmatch(r"(\d+)\.(\d+)\.(\d+)(?:(a|b|rc)(\d+))?", version)
+    major, minor, patch, phase, number = match.groups()
+    return int(major), int(minor), int(patch), phase or "stable", int(number or 0)
+
+
+@dataclass(frozen=True)
+class Plan:
+    """Everything one release publishes."""
+
+    tag: str
+    package: str
+    version: str
+    stable: bool
+    files: tuple  # on PyPI and as assets of the GitHub release
+    title: str
+    notes_file: str | None  # from the repository root
+    notes: str | None  # the text, when there is no file
+    prerelease: bool
+    latest: bool  # GitHub "Latest"
+    image_tags: tuple  # the exact version first
+    docs_paths: tuple  # below the documentation site
+    first_stable: bool
+    # The last preview, which the first stable version may differ from only as `changes_since` allows.
+    last_preview: str | None
+
+
+def published_versions(package, releases):
+    """The published versions of a package with their releases, as two dicts: stable versions and previews."""
+    stable, previews = {}, {}
+    for item in releases:
+        match = re.fullmatch(f"{package}-v({ANY})", item["tag_name"])
+        if not match or item.get("draft"):
+            continue
+        version = match[1]
+        if not is_stable(version):
+            previews[version] = item
+        elif not item.get("prerelease"):
+            stable[version] = item
+    return stable, previews
+
+
+def plan_release(tag, releases):
+    """Decide what the release of a tag publishes.
+
+    `releases` holds GitHub's releases: `tag_name`, `draft`, `prerelease` and `created_at`, the date of the tagged
+    commit. It may contain the release itself, so a repeated run gets the same plan unless a newer version was
+    released in between.
+    """
+    name, package, version = parse_tag(tag)
+    stable = is_stable(version)
+    published, previews = published_versions(name, releases)
+    key = version_key(version)
+    others = [version_key(other) for other in published]
+
+    def highest(digits):
+        return stable and all(
+            other <= key for other in others if other[:digits] == key[:digits]
+        )
+
+    image_tags = [version] if package.image else []
+    if package.image:
+        major, minor = key[:2]
+        for alias, digits in ((f"{major}.{minor}", 2), (f"{major}", 1), ("latest", 0)):
+            if highest(digits):
+                image_tags.append(alias)
+
+    # The site describes all three packages, so a stable release of any of them from a later commit is newer too.
+    dates = {item["tag_name"]: item.get("created_at") or "" for item in releases}
+    outdated = dates.get(tag) and any(
+        dates[item["tag_name"]] > dates[tag]
+        for other in PACKAGES
+        for item in published_versions(other, releases)[0].values()
+    )
+    docs_paths = []
+    if not stable:
+        docs_paths = ["/v2/"]
+    elif highest(0) and not outdated:
+        docs_paths = ["/", "/v2/"]
+    if docs_paths and package.vocabulary:
+        docs_paths.append("/vocab/wot-modbus/")
+
+    first_stable = stable and not any(other < key for other in others)
+    last_preview = None
+    if first_stable:
+        earlier = [item for item in previews if version_key(item) < key]
+        if earlier:
+            last_preview = f"{name}-v{max(earlier, key=version_key)}"
+
+    notes_file = f"{package.directory}/docs/stable-notes.md"
+    if not stable:
+        notes_file = f"{package.directory}/docs/preview-notes.md"
+    text_only = not stable and name == "modpoll-wot"
+    file_name = f"{name.replace('-', '_')}-{version}"
+    return Plan(
+        tag=tag,
+        package=name,
+        version=version,
+        stable=stable,
+        files=(f"{file_name}-py3-none-any.whl", f"{file_name}.tar.gz"),
+        title=(package.title if stable else package.preview_title).format(
+            version=version
+        ),
+        notes_file=None if text_only else notes_file,
+        notes=WOT_PREVIEW_NOTES if text_only else None,
+        prerelease=not stable,
+        latest=name == "modpoll" and highest(0),
+        image_tags=tuple(image_tags),
+        docs_paths=tuple(docs_paths),
+        first_stable=first_stable,
+        last_preview=last_preview,
     )
 
 
@@ -149,6 +312,21 @@ def get_json(url, token=None):
         return json.load(response)
 
 
+def fetch_releases(fetch=get_json):
+    api = os.environ.get("GITHUB_API_URL", "https://api.github.com")
+    repository = os.environ.get("GITHUB_REPOSITORY", REPOSITORY)
+    token = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN")
+    releases, page = [], 1
+    while True:
+        data = fetch(
+            f"{api}/repos/{repository}/releases?per_page=100&page={page}", token
+        )
+        releases += data
+        if len(data) < 100:
+            return releases
+        page += 1
+
+
 def check_runs(sha, fetch=get_json):
     api = os.environ.get("GITHUB_API_URL", "https://api.github.com")
     repository = os.environ.get("GITHUB_REPOSITORY", REPOSITORY)
@@ -165,6 +343,15 @@ def check_runs(sha, fetch=get_json):
         page += 1
 
 
+def check_branch(revision):
+    branch = release_branch()
+    result = subprocess.run(
+        ["git", "merge-base", "--is-ancestor", revision, f"origin/{branch}"], cwd=ROOT
+    )
+    if result.returncode:
+        raise ValueError(f"{revision} is not on {branch}")
+
+
 def guard(tag):
     name, package, version = check_version(tag)
     sha = (
@@ -173,9 +360,7 @@ def guard(tag):
             ["git", "rev-parse", "HEAD"], text=True, cwd=ROOT
         ).strip()
     )
-    subprocess.run(
-        ["git", "merge-base", "--is-ancestor", sha, "origin/v2"], check=True, cwd=ROOT
-    )
+    check_branch(sha)
     require_checks(package, check_runs(sha), sha)
     print(f"Accepted {name} {version} at {sha}")
 
@@ -347,6 +532,131 @@ def format_conditions(conditions):
     return "\n".join(lines)
 
 
+# What may differ between the last preview and the first stable version, besides the version numbers and the pins
+# between the packages: documents, the lock file and the list of excepted issues.
+DOCUMENT = re.compile(
+    r".*\.(?:md|rst)|site/.*|packages/modpoll-wot/vocab/.*\.html|uv\.lock"
+    + "|"
+    + re.escape(EXCEPTIONS)
+)
+VERSIONED = {
+    f"{package.directory}/{file}"
+    for package in PACKAGES.values()
+    for file in ("pyproject.toml", package.module)
+    if file
+}
+
+
+def without_versions(text):
+    text = re.sub(rf'(?m)^((?:__)?version(?:__)? = )"{ANY}"', r'\1"*"', text)
+    return re.sub(rf'"(modpoll|modsim|modpoll-wot)=={ANY}"', r'"\1==*"', text)
+
+
+def changes_since(preview, root=ROOT, run=subprocess.run):
+    """Files that keep the checked-out commit from being the stable version of this preview tag."""
+
+    def git(*arguments):
+        result = run_command(["git", *arguments], root, run)
+        if result.returncode:
+            raise ValueError(f"git {arguments[0]}: {result.stdout.strip()}")
+        return result.stdout
+
+    refused = []
+    output = git(
+        "diff", "--name-status", "--no-renames", "-z", f"refs/tags/{preview}", "HEAD"
+    )
+    fields = output.split("\0")
+    for status, path in zip(fields[::2], fields[1::2]):
+        if DOCUMENT.fullmatch(path):
+            continue
+        if status == "M" and path in VERSIONED:
+            before = git("show", f"refs/tags/{preview}:{path}")
+            if without_versions(before) == without_versions(
+                git("show", f"HEAD:{path}")
+            ):
+                continue
+        refused.append(path)
+    return refused
+
+
+def tree_problems(plan, root=ROOT):
+    """What the checked-out files still lack for this stable release."""
+    root, problems = Path(root), []
+    metadata = {
+        name: tomllib.loads(
+            (package.path(root) / "pyproject.toml").read_text(encoding="utf-8")
+        )["project"]
+        for name, package in PACKAGES.items()
+    }
+    # The documentation root describes all three packages with their versions.
+    for name, project in metadata.items():
+        if not is_stable(project["version"]):
+            problems.append(f"{name} is still a preview: {project['version']}")
+    version = wot_version(plan.package, root)
+    if version and not is_stable(version):
+        problems.append(f"{plan.package} needs a preview: modpoll-wot {version}")
+    notes = root / plan.notes_file
+    heading = f"# {plan.title}"
+    if (
+        not notes.is_file()
+        or notes.read_text(encoding="utf-8").split("\n")[0] != heading
+    ):
+        problems.append(f"{plan.notes_file} must start with: {heading}")
+    readme = f"{PACKAGES[plan.package].directory}/README.md"
+    text = (root / readme).read_text(encoding="utf-8")
+    if re.search(r"--prerelease|--pre\b|2\.x preview", text):
+        problems.append(f"{readme} still describes a preview")
+    return problems
+
+
+def wot_version(name, root=ROOT):
+    """The exact modpoll-wot version a package needs, or None for modpoll-wot itself."""
+    if name == "modpoll-wot":
+        return None
+    path = PACKAGES[name].path(root) / "pyproject.toml"
+    project = tomllib.loads(path.read_text(encoding="utf-8"))["project"]
+    for requirement in project["dependencies"]:
+        match = re.fullmatch(rf"modpoll-wot==({ANY})", requirement)
+        if match:
+            return match[1]
+    raise ValueError(f"{name} does not pin an exact modpoll-wot version")
+
+
+def stable_problems(plan, root=ROOT, fetch=get_json, run=subprocess.run):
+    """Why this stable release is refused, apart from the conditions; an empty list accepts it."""
+    problems = tree_problems(plan, root)
+    version = wot_version(plan.package, root)
+    if (
+        version
+        and is_stable(version)
+        and not published_files("modpoll-wot", version, fetch)
+    ):
+        problems.append(f"modpoll-wot {version} is not on PyPI")
+    if plan.last_preview:
+        problems += [
+            f"changed since {plan.last_preview}: {path}"
+            for path in changes_since(plan.last_preview, root, run)
+        ]
+    elif plan.first_stable:
+        problems.append(
+            f"no preview is published to compare {plan.package} {plan.version} with"
+        )
+    return problems
+
+
+def accept(plan, root=ROOT, conditions=check_conditions, problems=stable_problems):
+    """Refuse a stable release that does not fulfil its conditions. A preview has none."""
+    if not plan.stable:
+        print(f"{plan.tag} is a preview: no conditions")
+        return
+    results = conditions(root)
+    print(format_conditions(results), flush=True)
+    refused = [item.name for item in results if item.status != "holds"]
+    refused += problems(plan, root)
+    if refused:
+        raise ValueError(f"{plan.tag} is refused:\n  " + "\n  ".join(refused))
+
+
 def local_artifacts(directory):
     artifacts = {
         path.name: hashlib.sha256(path.read_bytes()).hexdigest()
@@ -359,23 +669,28 @@ def local_artifacts(directory):
     return artifacts
 
 
-def pypi_state(name, version, artifacts, fetch=get_json):
-    """`absent` when PyPI has no such version, `identical` when it holds exactly these files."""
+def published_files(name, version, fetch=get_json):
+    """The files PyPI holds for a version, with their digests."""
     try:
         data = fetch(
             f"https://pypi.org/pypi/{name}/{version}/json?cache_bust={time.time_ns()}"
         )
     except urllib.error.HTTPError as exc:
         if exc.code == 404:
-            return "absent"
+            return {}
         raise
-    published = {item["filename"]: item["digests"]["sha256"] for item in data["urls"]}
-    if published != artifacts:
+    return {item["filename"]: item["digests"]["sha256"] for item in data["urls"]}
+
+
+def missing_files(name, version, artifacts, fetch=get_json):
+    """The files PyPI does not hold yet, so a repeated run uploads only those."""
+    published = published_files(name, version, fetch)
+    if not published.items() <= artifacts.items():
         raise ValueError(
             f"PyPI already holds {name} {version} with other files; "
             "publish the original artifacts or a new version"
         )
-    return "identical"
+    return sorted(artifacts.keys() - published.keys())
 
 
 def wait_for(fetch, label, deadline, sleep=time.sleep, clock=time.monotonic):
@@ -436,14 +751,33 @@ def download_wheel(name, version, directory, fetch=get_json, read=None):
     return destination
 
 
+def write_output(name, value):
+    if "GITHUB_OUTPUT" in os.environ:
+        with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+            output.write(f"{name}={value}\n")
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument(
-        "command", choices=("conditions", "version", "guard", "pypi", "download")
+        "command",
+        choices=(
+            "conditions",
+            "plan",
+            "version",
+            "branch",
+            "accept",
+            "guard",
+            "pypi",
+            "download",
+        ),
     )
     parser.add_argument("tag", nargs="?")
     parser.add_argument(
         "--root", type=Path, default=ROOT, help="checkout to read (version)"
+    )
+    parser.add_argument(
+        "--releases", type=Path, help="JSON file with the existing releases (plan)"
     )
     parser.add_argument(
         "--directory", type=Path, help="where to save the wheel (download)"
@@ -455,18 +789,32 @@ def main(argv=None):
         return int(any(item.status != "holds" for item in conditions))
     if not args.tag:
         parser.error(f"{args.command} requires a release tag")
-    if args.command == "version":
+    if args.command == "plan":
+        releases = (
+            json.loads(args.releases.read_text(encoding="utf-8"))
+            if args.releases
+            else fetch_releases()
+        )
+        plan = asdict(plan_release(args.tag, releases))
+        write_output("plan", json.dumps(plan))
+        print(json.dumps(plan, indent=2, ensure_ascii=False))
+    elif args.command == "version":
         name, _, version = check_version(args.tag, args.root)
         print(f"{name} {version}")
+    elif args.command == "branch":
+        parse_tag(args.tag)
+        check_branch(f"refs/tags/{args.tag}^{{commit}}")
+    elif args.command == "accept":
+        check_version(args.tag)
+        accept(plan_release(args.tag, fetch_releases()))
     elif args.command == "guard":
         guard(args.tag)
     elif args.command == "pypi":
         name, package, version = check_version(args.tag)
-        state = pypi_state(name, version, local_artifacts(package.path() / "dist"))
-        if "GITHUB_OUTPUT" in os.environ:
-            with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
-                output.write(f"state={state}\n")
-        print(f"PyPI {name} {version}: {state}")
+        directory = package.path() / "dist"
+        missing = missing_files(name, version, local_artifacts(directory))
+        write_output("files", " ".join(str(directory / file) for file in missing))
+        print(f"PyPI {name} {version} lacks: {', '.join(missing) or 'nothing'}")
     else:
         if not args.directory:
             parser.error("download requires --directory")
