@@ -20,6 +20,7 @@ See the <a href="../../v2/reference/modpoll-wot/profile.html">profile documentat
 <dt id="dataType">modpoll:dataType</dt><dd>Exact decoder type: int/uint16/32/64, float16/32/64, bool/bool8/bool16, or stringN (1–9999 bytes). Strings and numeric bit-table spans require complete requested bytes.</dd>
 <dt id="bit">modpoll:bit</dt><dd>Optional register bit 0–15, allowed only with register bool; produces a scalar boolean.</dd>
 <dt id="multiplier">modpoll:multiplier</dt><dd>Optional finite numeric multiplier or decimal string; multiplication, not division. Numeric values execute using existing float semantics. No string scaling or inverse-write transform.</dd>
+<dt id="valueOffset">modpoll:valueOffset</dt><dd>Contract 1.0 only: optional finite number or decimal string that is added after the multiplier; value = raw × multiplier + offset.</dd>
 </dl>
 <p>Unknown executable fields are rejected. Contract 0.1 semantics remain fixed;
 new incompatible semantics require an explicit revision. Hosted vocabulary paths

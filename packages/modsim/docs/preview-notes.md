@@ -13,6 +13,8 @@
   model gives one. In a meter, power, line-to-line voltage and energy are calculated from voltage, current and power factor, and
   the energy rises while modsim runs. The start log names tagged points that modsim has no value for. Values from data files stay
   the same. To keep a tagged point at 0, give it the value 0 with `--initial` or in the data file.
+- **New:** Thing Models can state a constant that is added after the multiplier: `modpoll:valueOffset`. modsim 2.0.0a18 and
+  older refuse a document that uses it.
 - **New:** `examples/client-ci` in the modsim source is a test suite for a Modbus client, with a CI workflow to copy. The guide
   "Test a Modbus client" describes it.
 - **Changed:** with `--config` or `up`, modsim answers every request when a TCP client sends several without waiting for the

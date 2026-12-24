@@ -51,7 +51,7 @@ modsim --config examples/modsim.tm.json --port 5020 --data snapshot.json
 The terminal table, the MQTT payload and the JSON snapshot show one number for one reading. The default
 `--precision auto` keeps the precision the source data carries:
 
-- A register value with a `modpoll:multiplier` is shown as its exact decimal, so `2301` scaled by `0.1` reads
+- A register value with a `modpoll:multiplier` or a `modpoll:valueOffset` is shown as its exact decimal, so `2301` scaled by `0.1` reads
   `230.1` rather than `230.10000000000002`.
 - A `float16` or `float32` register is shown as the shortest decimal that reads back as the same value at that
   width, so `12.34` stays `12.34`.
