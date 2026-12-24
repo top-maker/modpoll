@@ -80,6 +80,16 @@ class CheckFilesTest(unittest.TestCase):
         self.assertIn("case conflict", output)
         self.assertIn("pkg/README.md", output)
 
+    def test_tracked_pdfs_are_reported_anywhere_in_the_repository(self):
+        self.track("pkg/manual.pdf", b"%PDF-1.4\n")
+        self.track("other/Manual.PDF", b"%PDF-1.4\n")
+
+        code, output = self.run_script("pkg")
+
+        self.assertEqual(code, 1)
+        self.assertIn("pkg/manual.pdf: PDF", output)
+        self.assertIn("other/Manual.PDF: PDF", output)
+
     def test_a_changed_working_tree_file_is_checked_as_it_is_now(self):
         (self.repo / "pkg/good.json").write_text("{broken\n")
 

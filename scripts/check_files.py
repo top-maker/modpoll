@@ -2,11 +2,12 @@
 
 Run by `mise run check` on packages/modpoll and packages/modsim, the scope the pre-commit hooks covered
 (check-json, check-toml, check-yaml, mixed-line-ending, check-case-conflict). Trailing whitespace and merge
-conflict markers are left to `git diff --check`, formatting to ruff. Files are read as they are in the working
+conflict markers are left to `git diff --check`, formatting to ruff. No PDF may be tracked anywhere. Files are read as they are in the working
 tree. Exit code 1 lists every problem.
 """
 
 import json
+import os
 import subprocess
 import sys
 from collections import defaultdict
@@ -52,6 +53,9 @@ def problems(paths: list[str]) -> list[str]:
     # A path that differs from another tracked path only in case clashes on case-insensitive file systems.
     by_case = defaultdict(list)
     for name in tracked():
+        # Manufacturer documents are not ours to redistribute, so none are kept anywhere in the repository.
+        if name.lower().endswith(".pdf") and os.path.exists(name):
+            found.append(f"{name}: PDF files are not tracked; link the manufacturer's official copy instead")
         by_case[name.lower()].append(name)
     inside = set(tracked(*paths))
     for names in by_case.values():
