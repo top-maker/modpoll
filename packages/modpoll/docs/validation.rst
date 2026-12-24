@@ -186,6 +186,7 @@ right (yes/no/not checked, judged as confirm-all or reject-all over the points
 the device answered). ``--product`` is gone with schema 4 (modpoll-wot
 0.6.0a1). After the change ``make check`` passed and the offline suite passed
 238 tests with 58 integration tests deselected, including the interactive
-save and judgment flow. End-to-end against a local modsim: ``--config
+save and judgment flow. The two serial-port construction tests failed in this
+environment only for the missing serial device and passed in CI. End-to-end against a local modsim: ``--config
 examples/modsim.tm.json --tcp ... --report -`` prints a schema-4 report with all
 37 points ``ok``.

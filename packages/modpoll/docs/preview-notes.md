@@ -11,6 +11,9 @@
   what arrives. With it, modpoll subscribes on every connection, also when the broker kept the session.
 - modpoll no longer logs the payload of write commands. At `--loglevel DEBUG` the Modbus library still logs the frames of
   the writes that are performed.
+- Thing Models can state a constant that is added after the multiplier: `modpoll:valueOffset`. The first versions that
+  read it are the ones after modpoll 2.0.0a16, modsim 2.0.0a18 and modpoll-wot 0.8.0a1; those and older ones refuse a
+  document that uses it.
 - `--report` no longer asks to send the report anywhere and does not contact a server.
 - The MQTT password can be given in the environment variable `MODPOLL_MQTT_PASSWORD`; `--mqtt-pass` takes precedence.
 - The help marks `--report`, `--points`, `--confirm` and `--reject` as experimental and no longer names the
@@ -68,9 +71,36 @@ Modpoll 2.0.0a13 pins modpoll-wot 0.7.0a2 and writes verification report schema 
   modpoll does not guess why and does not change the configuration.
 - Points whose DataSchema declares `const` are compared with the value read; the report records `match` or
   `mismatch`, never the value.
+- The signal handler no longer waits for the exit event's lock, so Ctrl-C cannot deadlock a run.
+
+# Modpoll 2.0.0a12 preview
+
+Modpoll 2.0.0a12 pins modpoll-wot 0.7.0a1:
+
+- Modbus RTU works without extras: pyserial is now a regular dependency, so `uvx modpoll --rtu ...` and
+  `uv tool install modpoll` read serial devices. `modpoll[serial]` still installs, as an empty extra.
+- A verification report whose date is not on the calendar (such as `2026-02-31`) is rejected.
+- modpoll reaches modpoll-wot through its public top-level interface only.
+
+# Modpoll 2.0.0a11 preview
+
+Modpoll 2.0.0a11 pins modpoll-wot 0.6.0a3 and is the first release after modsim and modpoll-wot joined this
+repository as one workspace (`packages/`). It changes nothing in modpoll. Release tags are now `modpoll-v<version>`.
+
+# Modpoll 2.0.0a10 preview
+
+Modpoll 2.0.0a10 keeps modpoll-wot 0.6.0a2:
+
+- A one-shot run (`--once`, `--report`) stops at the first group a device does not answer and reports the
+  remaining groups as not read, instead of waiting for a timeout on every group.
 - Modsim 2.0.0a12 listens on port 5020 by default: read a local simulator with `--tcp 127.0.0.1 --tcp-port 5020`.
   It can also simulate Modbus RTU on a virtual serial port (`modsim --serial pty`), which prints the
   `modpoll --serial ...` command to read it.
+
+# Modpoll 2.0.0a9 preview
+
+- Modpoll 2.0.0a9 pins modpoll-wot 0.6.0a2. `--report` without a file name asks where to save the report and whether the
+  values look right; the default name is `report-<date>.json`.
 
 # Modpoll 2.0.0a8 preview
 
@@ -90,6 +120,7 @@ Modpoll 2.0.0a7 pins modpoll-wot 0.5.0a1 and connects to ModioHub:
 - `--device <manufacturer>/<model>[@commit]` reads the baseline Thing Model of a catalog product.
 - `--full-read` reads every point once, read-only and without retries; `--report FILE` writes the
   verification report (schema 3), which holds no address, Unit ID, serial number or value.
+
 ## Modpoll 2.0.0a6 preview
 
 Modpoll 2.0.0a6 pins modpoll-wot 0.4.0a1, which defines simulation data. A
