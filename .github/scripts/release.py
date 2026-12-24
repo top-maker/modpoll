@@ -222,18 +222,21 @@ def plan_release(tag, releases):
             if highest(digits):
                 image_tags.append(alias)
 
-    # The site describes all three packages, so a stable release of any of them from a later commit is newer too.
+    # The site describes all three packages, so a release of any of them from a later commit is newer too. For a stable
+    # version only stable releases count.
     dates = {item["tag_name"]: item.get("created_at") or "" for item in releases}
     outdated = dates.get(tag) and any(
         dates[item["tag_name"]] > dates[tag]
         for other in PACKAGES
-        for item in published_versions(other, releases)[0].values()
+        for group in published_versions(other, releases)[: 1 if stable else 2]
+        for item in group.values()
     )
     docs_paths = []
-    if not stable:
-        docs_paths = ["/v2/"]
-    elif highest(0) and not outdated:
-        docs_paths = ["/", "/v2/"]
+    if not outdated:
+        if not stable:
+            docs_paths = ["/v2/"]
+        elif highest(0):
+            docs_paths = ["/", "/v2/"]
     if docs_paths and package.vocabulary:
         docs_paths.append("/vocab/wot-modbus/")
 
