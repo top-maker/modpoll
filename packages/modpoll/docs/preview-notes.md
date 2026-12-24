@@ -1,6 +1,8 @@
-# Modpoll 2.0.0a16 preview
+# Modpoll 2.0.0a17 preview
 
-## Not in 2.0.0a16 yet
+Modpoll 2.0.0a17 pins modpoll-wot 0.8.0a2. **Commands and scripts that write to devices through MQTT need a change.**
+Coming from 2.0.0a15 or older, also read the notes of 2.0.0a16 below: Thing Models need changes, those of the Open Modbus
+Catalog included.
 
 - **Incompatible: modpoll no longer writes to a device unless you add `--allow-write`** (it needs `--mqtt-host`). It then
   performs an MQTT write command only when the command stays inside points declared writable: change `r` to `rw` in a CSV
@@ -12,12 +14,13 @@
 - modpoll no longer logs the payload of write commands. At `--loglevel DEBUG` the Modbus library still logs the frames of
   the writes that are performed.
 - Thing Models can state a constant that is added after the multiplier: `modpoll:valueOffset`. The first versions that
-  read it are the ones after modpoll 2.0.0a16, modsim 2.0.0a18 and modpoll-wot 0.8.0a1; those and older ones refuse a
-  document that uses it.
+  read it are modpoll 2.0.0a17, modsim 2.0.0a19 and modpoll-wot 0.8.0a2; older ones refuse a document that uses it.
 - `--report` no longer asks to send the report anywhere and does not contact a server.
 - The MQTT password can be given in the environment variable `MODPOLL_MQTT_PASSWORD`; `--mqtt-pass` takes precedence.
 - The help marks `--report`, `--points`, `--confirm` and `--reject` as experimental and no longer names the
   `--device` option, which does not exist.
+
+## Modpoll 2.0.0a16 preview
 
 Modpoll 2.0.0a16 pins modpoll-wot 0.8.0a1, which defines profile 1.0 of the Thing Model format. **Documents and scripts need
 changes.**

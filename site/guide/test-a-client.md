@@ -19,8 +19,7 @@ on Linux or macOS.
 
 ## Install
 
-The control interface is not in modsim 2.0.0a18. `requirements.txt` asks for a later release, so this step fails
-until one is published.
+You need modsim 2.0.0a19 or later; earlier versions have no control interface.
 
 ```bash
 sh install.sh
