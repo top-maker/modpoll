@@ -1,5 +1,42 @@
-"""Sphinx configuration for the modpoll, modsim and modpoll-wot documentation site (DOC-02)."""
+"""Sphinx configuration for the modpoll, modsim and modpoll-wot documentation site (DOC-02).
 
+The versions of the three packages decide whether this is the site of a preview or of stable versions. In the pages,
+`@modpoll-version@` stands for the version of modpoll, and `{only} preview` and `{only} stable` choose the text.
+"""
+
+from pathlib import Path
+import re
+import tomllib
+
+root = Path(__file__).resolve().parents[1]
+
+
+def read_toml(name):
+    return tomllib.loads((root / name).read_text(encoding="utf-8"))
+
+
+versions = {
+    name: read_toml(f"packages/{name}/pyproject.toml")["project"]["version"]
+    for name in ("modpoll", "modsim", "modpoll-wot")
+}
+preview = any(re.search("[a-z]", version) for version in versions.values())
+tags.add("preview" if preview else "stable")  # noqa: F821 # defined by Sphinx
+
+base_url = "https://top-maker.github.io/modpoll/"
+older = "(CSV configurations) is documented at <a href=\"/modpoll/1.x/\">1.x</a>."
+if not preview:
+    announcement = f"modpoll 1.x {older}"
+elif versions["modpoll"].startswith("2.0.0"):
+    announcement = (
+        "This is the 2.x preview of modpoll, modsim and modpoll-wot. "
+        f"Stable modpoll 1.x {older}"
+    )
+else:
+    announcement = (
+        "This is a preview of modpoll, modsim and modpoll-wot. "
+        'The stable versions are documented at <a href="/modpoll/">2.x</a>, '
+        'modpoll 1.x (CSV configurations) at <a href="/modpoll/1.x/">1.x</a>.'
+    )
 project = "modpoll"
 author = "Ying Shaodong"
 copyright = "2021-2026, Ying Shaodong"
@@ -12,7 +49,8 @@ exclude_patterns = ["_build"]
 # Command-line help keeps its literal "--option" text.
 smartquotes = False
 
-# Pages of the earlier /v2/ site, linked from published release notes.
+# Pages of the earlier /v2/ site, linked from published release notes. At the root these names lead to 1.x
+# (.github/scripts/publish.py).
 redirects = {
     "installation": "guide/installation.html",
     "quickstart": "guide/quickstart.html",
@@ -26,15 +64,13 @@ redirects = {
 html_theme = "furo"
 html_title = "modpoll, modsim and modpoll-wot"
 html_copy_source = False
-html_baseurl = "https://top-maker.github.io/modpoll/v2/"
+# A stable site is published at the root and at /v2/; search engines should list the root.
+html_baseurl = f"{base_url}v2/" if preview else base_url
 html_theme_options = {
     "source_repository": "https://github.com/top-maker/modpoll/",
-    "source_branch": "v2",
+    "source_branch": read_toml("pyproject.toml")["tool"]["release"]["branch"],
     "source_directory": "site/",
-    "announcement": (
-        "This is the 2.x preview of modpoll, modsim and modpoll-wot. "
-        'Stable modpoll 1.x (CSV configurations) is documented at <a href="/modpoll/1.x/">1.x</a>.'
-    ),
+    "announcement": announcement,
 }
 
 linkcheck_ignore = [
@@ -43,3 +79,12 @@ linkcheck_ignore = [
     # Historical modsim changelog entries compare against tags that were never created.
     r"https://github\.com/top-maker/modsim/compare/v0\.(3\.4|4\.0)\.\.\.",
 ]
+
+
+def insert_versions(app, docname, source):
+    for name, version in versions.items():
+        source[0] = source[0].replace(f"@{name}-version@", version)
+
+
+def setup(app):
+    app.connect("source-read", insert_versions)

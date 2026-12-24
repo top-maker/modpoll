@@ -2,8 +2,8 @@
 
 modpoll and modsim read Thing Models through `modpoll-wot`, which executes only
 profile 1.0; profiles 0.1 and 0.2 must be [migrated](https://github.com/top-maker/modpoll/blob/v2/packages/modpoll-wot/CONTRACT.md) before use. Package,
-profile and report schema versions are independent. This is a prerelease
-contract: it can still change before the first stable version. The
+profile and report schema versions are independent. Before
+modpoll-wot 1.0.0 the profile can still change. The
 [contract](https://github.com/top-maker/modpoll/blob/v2/packages/modpoll-wot/CONTRACT.md) says what modpoll-wot
 promises from 1.0.0 on. Parts marked *Experimental* here are not part of that promise: they may change in any minor
 version.

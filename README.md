@@ -54,4 +54,6 @@ uv run --no-sync sphinx-autobuild site site/_build/html
 
 `mise run docs:build` builds it with warnings as errors and `mise run docs:links` checks its links (both part of
 `check:full`). Each package release publishes it from the
-release tag to `/v2/`; a modpoll-wot release also publishes `/vocab/wot-modbus/`.
+release tag: a preview to `/v2/`, the newest stable version also to the root. A modpoll-wot release also publishes
+`/vocab/wot-modbus/`. The versions in the three `pyproject.toml` files decide whether the site shows the commands and the
+notice of a preview; pages use `{only} preview`, `{only} stable` and `@modpoll-version@` for that (`site/conf.py`).

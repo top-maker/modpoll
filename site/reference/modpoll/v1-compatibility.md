@@ -26,4 +26,4 @@ CSV runtime support is retained, so v1 configurations and commands keep working;
 
 Automated serial acceptance uses POSIX virtual terminals. On 2026-10-28 the maintainer also confirmed successful polling of an Eastron meter over physical RS485. This manual result covers that tested setup; Windows/macOS serial hardware and other device setups retain their own validation scope. The automated CI matrix covers Python 3.10 and 3.14 on Linux.
 
-The 2.x line is published as previews; each pins an exact `modpoll-wot` version. See the [validation record](https://github.com/top-maker/modpoll/blob/v2/packages/modpoll/docs/validation.rst) for release and hardware evidence.
+Each 2.x release pins an exact `modpoll-wot` version. See the [validation record](https://github.com/top-maker/modpoll/blob/v2/packages/modpoll/docs/validation.rst) for release and hardware evidence.
