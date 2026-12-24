@@ -9,6 +9,10 @@
   modsim reference describes it on the page "Control interface".
 - **New:** the same interface simulates faults of a device: late answers, exception codes, missing answers and, on TCP, closed
   connections. Each can apply to chosen function codes and end after a number of requests.
+- **Changed:** points with a reading tag start with a typical value instead of 0 when neither `--initial`, simulation data nor the
+  model gives one. In a meter, power, line-to-line voltage and energy are calculated from voltage, current and power factor, and
+  the energy rises while modsim runs. The start log names tagged points that modsim has no value for. Values from data files stay
+  the same. To keep a tagged point at 0, give it the value 0 with `--initial` or in the data file.
 - **Changed:** with `--config` or `up`, modsim answers every request when a TCP client sends several without waiting for the
   answers. Before, some could stay unanswered.
 

@@ -3,6 +3,7 @@
 import math
 import struct
 from fractions import Fraction
+from functools import cached_property
 from typing import Any
 
 from jsonschema import Draft7Validator  # type: ignore[import-untyped]
@@ -19,6 +20,16 @@ FORMATS = {
     "float32": "f",
     "float64": "d",
 }
+
+
+# The largest finite number of each format, in its own bytes.
+LARGEST = {
+    "float16": b"\x7b\xff",
+    "float32": b"\x7f\x7f\xff\xff",
+    "float64": b"\x7f\xef" + b"\xff" * 6,
+}
+LOWER = ("minimum", "exclusiveMinimum")
+UPPER = ("maximum", "exclusiveMaximum")
 
 
 class Codec:
@@ -65,6 +76,14 @@ class Codec:
         if not self.bits and self.order.endswith("_LE"):
             chunks.reverse()
         return b"".join(chunks)
+
+    def owned(self) -> dict[tuple[str, int], int]:
+        """The mask of the bits that belong to the property, by table and address."""
+        mask = 1 if self.bits else 0xFFFF
+        if self.member.bit is not None:
+            selected = self.ordered((1 << self.member.bit).to_bytes(2, "big"))
+            mask = int.from_bytes(selected, "big")
+        return {(self.table, self.start + i): mask for i in range(self.span)}
 
     def payload(self, cells: Any) -> bytes:
         values = [
@@ -229,6 +248,111 @@ class Codec:
             f"{self.name}: no schema-valid encodable initial value; provide an explicit initial value"
         )
 
+    def raw_grid(self) -> tuple[int, int, int] | None:
+        """The lowest and highest raw integer that the schema allows, and their step.
+
+        Exact rational interval arithmetic and a raw quantum avoid enumeration and float
+        loss at 64-bit boundaries.
+        """
+        schema = self.schema
+        low, high = self.limits()
+        for key, lower, exclusive in [
+            ("minimum", True, False),
+            ("exclusiveMinimum", True, True),
+            ("maximum", False, False),
+            ("exclusiveMaximum", False, True),
+        ]:
+            if key not in schema:
+                continue
+            bound = (Fraction(str(schema[key])) - self.shift) / self.factor
+            raw_lower = lower == (self.factor > 0)
+            if raw_lower:
+                low = max(low, math.floor(bound) + 1 if exclusive else math.ceil(bound))
+            else:
+                high = min(
+                    high, math.ceil(bound) - 1 if exclusive else math.floor(bound)
+                )
+        quantum, first = 1, 0
+        whole = 1 if schema.get("type") == "integer" else None
+        if multiple := schema.get("multipleOf", whole):
+            # Solve raw × ratio + shift ≡ 0 modulo the step, in units of the step.
+            step = Fraction(str(multiple))
+            ratio, shift = self.factor / step, self.shift / step
+            quantum = ratio.denominator
+            needed = -shift * quantum
+            if needed.denominator != 1:
+                return None
+            first = needed.numerator * pow(ratio.numerator, -1, quantum) % quantum
+        lowest = math.ceil(Fraction(low - first, quantum)) * quantum + first
+        highest = math.floor(Fraction(high - first, quantum)) * quantum + first
+        return (lowest, highest, quantum) if lowest <= highest else None
+
+    def numeric(self) -> bool:
+        """Whether the point holds numbers, more than one of them."""
+        return (
+            self.dtype in FORMATS
+            and self.member.bit is None
+            and not self.member.scalar
+            and self.schema.get("type") in ("integer", "number")
+            and bool(self.factor)
+        )
+
+    @cached_property
+    def range(self) -> tuple[float, float]:
+        """The lowest and highest value of a numeric point."""
+        if not self.dtype.startswith("float"):
+            grid = self.raw_grid()
+            ends = [float(self.engineering(raw)) for raw in grid[:2]] if grid else [0]
+            return min(ends), max(ends)
+        largest = struct.unpack(">" + FORMATS[self.dtype], LARGEST[self.dtype])[0]
+        ends = sorted(self.engineering(raw) for raw in (-largest, largest))
+        schema = self.schema
+        return (
+            max(ends[0], *(schema.get(k, ends[0]) for k in LOWER)),
+            min(ends[1], *(schema.get(k, ends[1]) for k in UPPER)),
+        )
+
+    def nearest(self, value: float) -> int | float | None:
+        """The value of a numeric point that is closest to this one, if it has any."""
+        if not self.numeric():
+            return None
+        low, high = self.range
+        value = min(max(value, low), high)
+        if self.dtype.startswith("float"):
+            found = self.nearest_float(value)
+            if found is None:
+                # A limit can be excluded, or lie between two numbers of the format.
+                inside = min(max(abs(value), 1) / 1000, (high - low) / 2)
+                found = self.nearest_float(
+                    value + (inside if value <= low else -inside)
+                )
+            return found
+        grid = self.raw_grid()
+        if grid is None:
+            return None
+        lowest, highest, quantum = grid
+        exact = (Fraction(value) - self.shift) / self.factor
+        steps = round((exact - lowest) / quantum)
+        raw = min(max(lowest + steps * quantum, lowest), highest)
+        return self.accepted(self.engineering(raw))
+
+    def nearest_float(self, value: float) -> int | float | None:
+        whole = 1 if self.schema.get("type") == "integer" else None
+        if step := self.schema.get("multipleOf", whole):
+            value = float(round(Fraction(value) / Fraction(str(step))) * step)
+        raw = (value - float(self.shift)) / float(self.factor)
+        form = ">" + FORMATS[self.dtype]
+        return self.accepted(
+            self.engineering(struct.unpack(form, struct.pack(form, raw))[0])
+        )
+
+    def accepted(self, value: int | float) -> int | float | None:
+        try:
+            self.encode(value)
+        except ValueError:
+            return None
+        return value
+
     def fallbacks(self) -> list:
         schema = self.schema
         if schema.get("type") == "boolean":
@@ -246,44 +370,11 @@ class Codec:
         if not self.factor:
             return [self.engineering(0)]
         candidates: list = [0]
-        # Integer wire types use exact rational interval arithmetic and a raw
-        # quantum. This avoids enumeration and float loss at 64-bit boundaries.
         if self.dtype.startswith(("int", "uint")):
-            low, high = self.limits()
-            for key, lower, exclusive in [
-                ("minimum", True, False),
-                ("exclusiveMinimum", True, True),
-                ("maximum", False, False),
-                ("exclusiveMaximum", False, True),
-            ]:
-                if key not in schema:
-                    continue
-                bound = (Fraction(str(schema[key])) - self.shift) / self.factor
-                raw_lower = lower == (self.factor > 0)
-                if raw_lower:
-                    low = max(
-                        low, math.floor(bound) + 1 if exclusive else math.ceil(bound)
-                    )
-                else:
-                    high = min(
-                        high, math.ceil(bound) - 1 if exclusive else math.floor(bound)
-                    )
-            quantum, first = 1, 0
-            if "multipleOf" in schema:
-                # Solve raw × ratio + shift ≡ 0 modulo the step, in units of the step.
-                step = Fraction(str(schema["multipleOf"]))
-                ratio, shift = self.factor / step, self.shift / step
-                quantum = ratio.denominator
-                needed = -shift * quantum
-                if needed.denominator != 1:
-                    return candidates
-                first = needed.numerator * pow(ratio.numerator, -1, quantum) % quantum
-            for raw in (
-                math.ceil(Fraction(low - first, quantum)) * quantum + first,
-                math.floor(Fraction(high - first, quantum)) * quantum + first,
-            ):
-                if low <= raw <= high:
-                    candidates.append(self.engineering(raw))
+            grid = self.raw_grid()
+            if grid is None:
+                return candidates
+            candidates.extend(self.engineering(raw) for raw in grid[:2])
             return candidates
         for key in ("minimum", "exclusiveMinimum", "maximum", "exclusiveMaximum"):
             if key in schema:

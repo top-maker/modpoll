@@ -14,6 +14,7 @@ from pymodbus.constants import ExcCodes
 from .wot import FUNCTIONS
 from .codec import Codec
 from .faults import Faults
+from .readings import Readings
 
 _LOG = logging.getLogger(__name__)
 
@@ -67,6 +68,10 @@ class Device:
         self.bindings: dict[str, str] = {}
         self.write_policy = "hold"
         self.held: set[str] = set()
+        # Points that a script has set: their values are the script's from then on.
+        self.scripted: set[str] = set()
+        self.in_script = False
+        self.readings: Readings | None = None
         self.elapsed = 0.0
         self.forced: dict[str, Layer] = {}
         self.overlay: Layer = {}
@@ -115,6 +120,8 @@ class Device:
 
     def set_many(self, values: dict[str, Any], *, initializing: bool = False) -> None:
         """Validate spans and aliases before atomically committing raw cells."""
+        if self.in_script:
+            self.scripted.update(values)
         updates = merge(self.encode(values), exact=True)
         old = {
             (table, address): self.cells[table][address] for table, address in updates
@@ -173,7 +180,7 @@ class Device:
             raise
 
     def release(self, names: Iterable[str]) -> None:
-        """Let properties follow their generator, binding or script again."""
+        """Let properties follow their generator, binding, script or reading tag again."""
         released = set(names)
         held = self.held & released
         self.held -= held
@@ -181,6 +188,7 @@ class Device:
             if held:
                 self.set_many(self.generated(held))
                 self.apply_bindings()
+                self.derive(0.0)
         except Exception:
             self.held |= held
             raise
@@ -189,7 +197,11 @@ class Device:
     def hook(self, name: str, *args: Any) -> None:
         callback = getattr(self.script, name, None)
         if callback:
-            result = callback(self, *args)
+            self.in_script = True
+            try:
+                result = callback(self, *args)
+            finally:
+                self.in_script = False
             if inspect.isawaitable(result):
                 if inspect.iscoroutine(result):
                     result.close()
@@ -219,6 +231,13 @@ class Device:
         self.set_many(self.generated(self.generators.keys() - held))
         self.hook("tick", elapsed, dt)
         self.apply_bindings()
+        self.derive(dt)
+
+    def derive(self, dt: float) -> None:
+        """Bring the points calculated from other readings up to date, then their copies."""
+        if self.readings is not None:
+            self.readings.update(dt)
+            self.apply_bindings()
 
     def generated(self, names: AbstractSet[str]) -> dict[str, Any]:
         """The current values of the generators among these properties."""
@@ -318,7 +337,7 @@ class RuntimeContext:
         table = FUNCTIONS[func_code]
         journal: dict[tuple[str, int], Any] = {}
         device.journal = journal
-        held = device.held.copy()
+        held, scripted = device.held.copy(), device.scripted.copy()
         try:
             touched = {(table, item) for item in range(address, address + len(values))}
             written = [
@@ -358,7 +377,7 @@ class RuntimeContext:
         except Exception:
             for (name, address), raw in journal.items():
                 device.cells[name][address] = raw
-            device.held = held
+            device.held, device.scripted = held, scripted
             _LOG.exception("Write rejected by device %s", device.name)
             return ExcCodes.ILLEGAL_VALUE
         finally:
