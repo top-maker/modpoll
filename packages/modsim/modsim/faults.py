@@ -1,16 +1,19 @@
 """Faults on request: late, missing and exception answers, and dropped connections."""
 
 import asyncio
+import logging
 from contextlib import suppress
 from dataclasses import dataclass, replace
 from typing import Any
 
 from pymodbus.constants import ExcCodes
-from pymodbus.exceptions import ModbusIOException
+from pymodbus.exceptions import ModbusIOException, NoSuchIdException
 from pymodbus.pdu import ExceptionResponse, ModbusPDU
 from pymodbus.server.requesthandler import ServerRequestHandler
 from pymodbus.transaction import TransactionManager
 from pymodbus.transport import CommType
+
+LOG = logging.getLogger(__name__)
 
 MAX_FAULTS = 32
 MAX_SECONDS = 60
@@ -227,10 +230,34 @@ class RequestHandler(ServerRequestHandler):
             )
             self.server_send(answer, addr)
             return
-        # pymodbus reads these again after the data store. RuntimeContext never
-        # suspends, so no other request can replace them in between.
-        self.last_pdu, self.last_addr = request, addr
-        await self.handle_request()
+        await self.answer(request, addr)
+
+    async def answer(self, request: ModbusPDU, addr: tuple | None) -> None:
+        """Answer from the data store.
+
+        This does not call pymodbus's own handle_request, whose parameters differ
+        between 3.16 releases.
+        """
+        context = self.server.context
+        try:
+            if self.server.broadcast_enable and not request.dev_id:
+                for unit_id in context.device_ids():
+                    await request.datastore_update(context, unit_id)
+                return
+            answer = await request.datastore_update(context, request.dev_id)
+        except NoSuchIdException:
+            if self.server.ignore_missing_devices:
+                return
+            LOG.error("No device with Unit ID %s", request.dev_id)
+            answer = ExceptionResponse(
+                request.function_code, ExcCodes.GATEWAY_NO_RESPONSE
+            )
+        except Exception:
+            LOG.exception("The data store failed")
+            answer = ExceptionResponse(request.function_code, ExcCodes.DEVICE_FAILURE)
+        answer.transaction_id = request.transaction_id
+        answer.dev_id = request.dev_id
+        self.server_send(answer, addr)
 
     def server_send(self, pdu: Any, addr: tuple | None) -> None:
         if self.transport:
