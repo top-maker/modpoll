@@ -56,7 +56,7 @@ These rules bind people and coding agents alike. Repo rules below take precedenc
 
 ### Git workflow exception
 
-This repository's base branch is `v2`, not `develop`. `main` is the 1.6.x maintenance line, and the CI and release workflows (and `release.py`) hardcode `v2`. Create feature branches from `v2` and merge them back into `v2`; wherever the TopMaker rules say the base branch, read `v2`. Never modify or push `main` directly. This exception ends when `v2` is merged into `main`.
+This repository's base branch is `v2`, not `develop`. `main` is the 1.6.x maintenance line, and the release tooling takes the branch name from `[tool.release]` in `pyproject.toml` (`check.yml` repeats it). Create feature branches from `v2` and merge them back into `v2`; wherever the TopMaker rules say the base branch, read `v2`. Never modify or push `main` directly. This exception ends when `v2` is merged into `main`.
 
 ### Local Compose stacks in linked worktrees
 
