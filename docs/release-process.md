@@ -28,6 +28,28 @@ mise exec -- uv run python .github/scripts/release.py plan modpoll-v2.0.0
 
 It prints JSON and publishes nothing. The workflows carry out the same plan.
 
+## Rehearsal
+
+Before pushing a tag, rehearse the release. Give the modpoll-wot, modpoll and modsim versions, or none for 1.0.0,
+2.0.0 and 2.0.0; three more versions rehearse a second set.
+
+```bash
+mise run release:rehearse 1.0.0 2.0.0 2.0.0
+```
+
+In temporary copies of the checkout it sets the versions, builds the packages, installs all three from a local index,
+reads a simulated device, builds the images for this platform and assembles the documentation on a copy of
+`gh-pages`. It prints what each release would publish and whether a reading error is known, which does not fail the
+rehearsal. It publishes nothing: it runs without the publishing credentials of your environment and leaves the checkout
+unchanged.
+
+It needs the network and Docker, and `origin/gh-pages`. If that reference is missing, run
+`git fetch origin gh-pages:refs/remotes/origin/gh-pages`. `check:full` rehearses the default stable set and a preview
+set.
+
+For a stable set it puts the release titles into `docs/stable-notes.md` and removes the preview commands from the
+READMEs in the copies only, so a passing rehearsal does not mean step 1 below is done.
+
 ## Conditions for stable versions
 
 `mise run release:conditions` checks the [conditions](../packages/modpoll-wot/CONTRACT.md#previews-stable-releases-and-support)

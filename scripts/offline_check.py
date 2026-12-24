@@ -122,8 +122,8 @@ def exported(path):
         sys.exit(f"offline: {path.name} holds {got}, expected {VALUES}")
 
 
-def main():
-    require_isolation()
+def exercise():
+    """Read, export, report, simulate and replay with the installed `modpoll` and `modsim`."""
     with tempfile.TemporaryDirectory() as work:
         work = Path(work)
         model = work / "model.tm.json"
@@ -161,6 +161,11 @@ def main():
         finally:
             stop(server)
     print("offline: reading, export, report, simulation and replay work")
+
+
+def main():
+    require_isolation()
+    exercise()
 
 
 if __name__ == "__main__":

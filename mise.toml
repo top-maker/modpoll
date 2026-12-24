@@ -123,6 +123,8 @@ run = [
   { task = "modpoll:interop" },
   { task = "integration:test" },
   { task = "offline:test" },
+  # The default stable set, and a preview set.
+  { task = "release:rehearse", args = ["1.0.0", "2.0.0", "2.0.0", "1.1.0a1", "2.1.0a1", "2.1.0a1"] },
   { task = "docs:build" },
   { task = "docs:links" },
 ]
@@ -357,6 +359,10 @@ run = "docker run --rm modsim:dev"
 [tasks."release:conditions"]
 description = "Print each condition for the stable versions with its result, and fail unless all hold; publishes nothing (needs network and npm)"
 run = "uv run --locked --no-sync python .github/scripts/release.py conditions"
+
+[tasks."release:rehearse"]
+description = "Rehearse a release without publishing: build, install, read a simulated device, build the images and assemble the documentation; arguments are the modpoll-wot, modpoll and modsim versions, three more for a second set; part of check:full (needs network and Docker)"
+run = "uv run --locked --no-sync python scripts/rehearse_release.py"
 
 [tasks."wot:deps"]
 description = "Sync locked modpoll-wot dependencies (preserving other workspace packages in .venv)"
