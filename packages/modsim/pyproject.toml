@@ -57,6 +57,10 @@ markers = ["integration: local protocol integration test"]
 [project.scripts]
 modsim = "modsim.main:app"
 
+[tool.deptry]
+# The client test example declares its own dependencies in its requirements.txt.
+extend_exclude = ["examples/client-ci"]
+
 [tool.deptry.per_rule_ignores]
 # pymodbus imports pyserial for its serial transport; modsim never imports it itself.
 DEP002 = ["pyserial"]
