@@ -78,7 +78,9 @@ Among the values are:
 
 ## Read your device
 
-Keep the model that matches your device and replace the connection.
+Keep the model that matches your device and replace the connection. The ADAM-5017UH model is for a module in slot 0 of
+an ADAM-5000/TCP or ADAM-5000L/TCP base; for another slot, save a copy of the model, add 8 times the slot number to
+every `modv:address` and give that file to `--config`.
 
 For Modbus TCP, give the address, port and Unit ID of the device:
 
@@ -123,5 +125,6 @@ The file has one object for each device, with these lines among others:
 - Other products: [the catalog at this commit](https://github.com/top-maker/open-modbus-catalog/tree/@catalog-commit@/products).
 - [Read a device](read-a-device.md): more options, serial settings and MQTT. It holds from modpoll @modpoll-version@,
   which may not read the catalog models of this page.
-- Before modpoll 2.0.0a17, MQTT writes need no switch: do not connect such a version to a broker that others can
-  publish to. From modpoll 2.0.0a17, writing is off unless you add `--allow-write`.
+- modpoll @tested-modpoll@, the version of this page, writes over MQTT without a switch: do not connect it to a
+  broker that others can publish to. From modpoll 2.0.0a17, writing is off unless you add `--allow-write`; that
+  version was not published when this page was written.
