@@ -119,6 +119,7 @@ run = [
   { task = "modsim:tox" },
   { task = "modsim:replay" },
   { task = "modsim:catalog-interop" },
+  { task = "modsim:client-example" },
   { task = "modpoll:interop" },
   { task = "integration:test" },
   { task = "offline:test" },
@@ -305,6 +306,36 @@ cd "$work/catalog-acceptance"
 "$work/modsim/bin/python" tools/catalog-interop.py --modpoll-python "$work/modpoll/bin/python" --node-reader "$reader" --output "$report"
 """
 
+[tasks."modsim:client-example"]
+description = "Run the client test example (packages/modsim/examples/client-ci) with the scripts of its guide against this commit's modsim wheel, the tests three times; part of check:full (needs network)"
+run = """
+#!/usr/bin/env bash
+set -euo pipefail
+work=$(mktemp -d "${TMPDIR:-/tmp}/modsim-client-example.XXXXXX")
+trap 'rm -rf -- "$work"' EXIT
+uv build --quiet --wheel --no-sources --package modsim --out-dir "$work/dist"
+uv build --quiet --wheel --no-sources --package modpoll-wot --out-dir "$work/dist"
+# The scripts stay as a user runs them; the override makes their install step take the wheels built here.
+for wheel in "$work"/dist/*.whl; do
+  name=${wheel##*/}
+  name=${name%%-*}
+  echo "${name//_/-} @ file://$wheel"
+done > "$work/override.txt"
+export UV_OVERRIDE="$work/override.txt"
+unset VIRTUAL_ENV
+# A copy of the tracked files and new ones, as someone who copies the directory gets them.
+git ls-files -z --cached --others --exclude-standard packages/modsim/examples/client-ci |
+  xargs -0 -I{} cp -- {} "$work/"
+cd "$work"
+read -r MODBUS_PORT CONTROL_PORT < <(python -c 'import socket
+a, b = socket.socket(), socket.socket()
+a.bind(("127.0.0.1", 0)); b.bind(("127.0.0.1", 0))
+print(a.getsockname()[1], b.getsockname()[1])')
+export MODBUS_PORT CONTROL_PORT
+sh install.sh
+sh try-simulator.sh
+for run in 1 2 3; do sh run-tests.sh; done
+"""
 
 [tasks."modsim:clean"]
 description = "Remove modsim build artifacts"

@@ -1,0 +1,19 @@
+# Copy this file to .github/workflows/ in your repository. The example is expected in modbus-client-test/.
+name: modbus-client-test
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: modbus-client-test
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
+      - run: sh install.sh
+      - run: sh run-tests.sh

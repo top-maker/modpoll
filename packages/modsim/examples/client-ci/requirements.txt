@@ -1,0 +1,4 @@
+# The control interface of modsim is newer than 2.0.0a18.
+modsim>2.0.0a18,<3
+pyModbusTCP>=0.3,<0.4
+pytest>=8

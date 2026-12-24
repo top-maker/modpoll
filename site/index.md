@@ -23,6 +23,7 @@ guide/installation
 guide/quickstart
 guide/read-a-device
 guide/simulate-a-device
+guide/test-a-client
 guide/verification-reports
 guide/migrate-from-v1-csv
 ```

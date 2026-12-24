@@ -1,0 +1,61 @@
+{
+  "@context": [
+    "https://www.w3.org/2022/wot/td/v1.1",
+    {
+      "modpoll": "https://w3id.org/modpoll/vocab#",
+      "modv": "https://www.w3.org/2019/wot/modbus",
+      "xsd": "http://www.w3.org/2001/XMLSchema#"
+    }
+  ],
+  "@type": "tm:ThingModel",
+  "title": "Example device",
+  "modpoll:version": "1.0",
+  "properties": {
+    "voltage": {
+      "type": "integer",
+      "unit": "V",
+      "readOnly": true,
+      "minimum": 0,
+      "maximum": 65535,
+      "forms": [
+        {
+          "op": ["readproperty"],
+          "contentType": "application/octet-stream;length=2;signed=false;byteSeq=BIG_ENDIAN",
+          "modv:entity": "InputRegister",
+          "modv:address": 0,
+          "modv:quantity": 1,
+          "modv:type": "xsd:unsignedShort"
+        }
+      ]
+    },
+    "setpoint": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 100,
+      "forms": [
+        {
+          "op": ["readproperty", "writeproperty"],
+          "contentType": "application/octet-stream;length=2;signed=false;byteSeq=BIG_ENDIAN",
+          "modv:entity": "HoldingRegister",
+          "modv:address": 0,
+          "modv:quantity": 1,
+          "modv:type": "xsd:unsignedShort"
+        }
+      ]
+    }
+  },
+  "modpoll:acquisition": [
+    {
+      "modv:entity": "InputRegister",
+      "modv:address": 0,
+      "modv:quantity": 1,
+      "modpoll:members": ["voltage"]
+    },
+    {
+      "modv:entity": "HoldingRegister",
+      "modv:address": 0,
+      "modv:quantity": 1,
+      "modpoll:members": ["setpoint"]
+    }
+  ]
+}

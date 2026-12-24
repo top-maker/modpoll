@@ -1,0 +1,7 @@
+{
+  "version": "1",
+  "initial": {
+    "voltage": 230,
+    "setpoint": 50
+  }
+}
