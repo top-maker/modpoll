@@ -41,6 +41,14 @@ in the access control of the broker.
 
 See [MQTT writes](read-a-device.md#mqtt-writes) for the command format and for commands that the broker keeps.
 
+## Floating-point values
+
+modpoll 2.x shows a floating-point value as the shortest decimal number that names the same register value. A 16-bit
+floating-point register that holds 17792 is therefore shown as 17800, in the table, through MQTT and in an exported
+snapshot. This is not a wrong reading: the next values that such a register can hold are 17776 and 17808, and 17800 is
+stored as 17792. The register value is unchanged, and modsim serves the same register again from the exported
+snapshot.
+
 ## Field mapping
 
 - Copy the device name to `title` and pass its Unit ID through `--unit-id`.

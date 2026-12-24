@@ -249,6 +249,8 @@ def test_exact_decimal_beyond_float_range_falls_back_to_the_reading():
     "value, dtype, expected",
     [
         (12.34000015258789, "float32", 12.34),
+        # The example of the migration guide.
+        (17792.0, "float16", 17800.0),
         (0.1, "float32", 0.1),
         (1e300, "float32", 1e300),
         (float("inf"), "float32", float("inf")),
