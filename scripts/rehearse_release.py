@@ -151,6 +151,10 @@ def prepare(versions, directory, wot_pin, env):
     source.mkdir(parents=True)
     copy_checkout(ROOT, source)
     set_versions(source, versions, wot_pin)
+    for name in ("modpoll", "modsim"):
+        pin = release.wot_version(name, source)
+        if pin != versions[0]:
+            raise RuntimeError(f"{name} needs modpoll-wot=={pin}, not {versions[0]}")
     run("uv", "lock", cwd=source, env=env)
     for plan in plan_set(versions, [], ""):
         release.check_version(plan.tag, source)
