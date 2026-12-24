@@ -192,6 +192,17 @@ def test_a_stable_version_of_another_package_from_a_later_commit_keeps_the_site(
     assert result.image_tags == ("2.0.0", "2.0", "2", "latest")
 
 
+@pytest.mark.parametrize(
+    "newer", ["modpoll-v2.0.0", "modsim-v2.0.0", "modpoll-v2.0.0a17"]
+)
+@pytest.mark.parametrize("tag", ["modpoll-v2.0.0a16", "modpoll-wot-v0.8.0a1"])
+def test_a_repeated_preview_does_not_move_newer_documentation_back(tag, newer):
+    later = published(newer, date="2027-01-01T00:00:00Z")
+
+    assert "/v2/" in plan(tag, PREVIEWS).docs_paths
+    assert plan(tag, PREVIEWS, later).docs_paths == ()
+
+
 def test_the_plan_command_prints_json(tmp_path, monkeypatch, capsys):
     releases = tmp_path / "releases.json"
     releases.write_text(json.dumps(PREVIEWS))
