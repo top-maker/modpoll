@@ -7,7 +7,7 @@ argument; there are no format-specific flags.
 
 For JSON input, a top-level `@type` containing `tm:ThingModel` (a string or an array entry) selects TM
 validation; otherwise the document is validated as TD. An invalid document fails its selected validation; the
-loader does not retry it as the other format. This preview supports the fixed `tm:ThingModel` spelling, without
+loader does not retry it as the other format. modpoll supports the fixed `tm:ThingModel` spelling, without
 resolving alternate JSON-LD aliases.
 
 The v1 CSV row format (`device`, `poll` and `ref` rows) keeps its original semantics: point names replace ASCII
@@ -36,7 +36,7 @@ extension, not a W3C standard. The selected subset does not execute arbitrary TD
 The executable contract and its test vectors live in modpoll-wot ([profile](../modpoll-wot/profile.md),
 [contract](../modpoll-wot/contract.md)). Strings, bit selectors, four tables and all four byte/word orders are
 represented by the contract. Model inheritance, optional members, URI templates, non-Modbus forms and security
-schemes other than `nosec` are rejected in this preview subset. With `--allow-write`, raw MQTT
+schemes other than `nosec` are rejected. With `--allow-write`, raw MQTT
 write commands are performed only inside points declared writable; see
 [MQTT writes](../../guide/read-a-device.md#mqtt-writes).
 
