@@ -62,6 +62,12 @@ def test_a_page_that_keeps_its_promise_passes_and_its_background_command_is_stop
     assert marker.exists()
 
 
+def test_a_file_block_is_written_into_the_directory_of_the_page():
+    found = script["blocks"]("% file: a.txt\n```text\n1 V\n```\n% run\n```bash\ncat a.txt\n```\n% output\n```\n1 V\n```\n")
+    assert found[0] == ("file", "a.txt", "1 V")
+    script["run_page"](found)
+
+
 @pytest.mark.parametrize(
     "found, error",
     [

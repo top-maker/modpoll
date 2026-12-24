@@ -22,6 +22,7 @@ Start with [installation](guide/installation.md) and the [quickstart](guide/quic
 guide/installation
 guide/quickstart
 guide/quickstart-read
+guide/quickstart-develop
 guide/read-a-device
 guide/simulate-a-device
 guide/test-a-client

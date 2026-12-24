@@ -6,6 +6,7 @@ A comment line directly before each code block of such a page says what the bloc
     % background: TEXT     a command that keeps running, such as a simulator; the next block starts once it has
                            printed TEXT, and it has to run until the page ends
     % output               what the reader is told to expect: every line is in the output of the last `% run`
+    % file: NAME           a file the reader saves under NAME; it is written into the page's directory
     % not-run: REASON      a block that is not run, and why
 
 An unmarked block fails. The versions and the catalog commit are filled in as the site build does (site/conf.py).
@@ -26,7 +27,7 @@ import time
 ROOT = Path(__file__).resolve().parents[1]
 # Code fences, also the colon form of the code directives.
 FENCE = re.compile(r"\s*(`{3,}|~{3,}|:{3,}(?=\{(?:code|code-block|sourcecode|literalinclude)\}))")
-MARK = re.compile(r"% (?:(run|output)|(background|not-run): *(\S.*?)) *$")
+MARK = re.compile(r"% (?:(run|output)|(background|file|not-run): *(\S.*?)) *$")
 TIMEOUT = 300  # seconds for one command; the first uvx run downloads the tool
 
 
@@ -123,6 +124,9 @@ def run_page(found: list[tuple[str, str, str]]) -> None:
                         raise RuntimeError("expected lines are missing:\n" + "\n".join(missing) + f"\n---\n{output}")
                     continue
                 if kind == "not-run":
+                    continue
+                if kind == "file":
+                    (Path(directory) / argument).write_text(content + "\n", encoding="utf-8")
                     continue
                 print(f"$ {content}", flush=True)
                 path = Path(logs) / str(index)
