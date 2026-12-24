@@ -4,8 +4,9 @@ A comment line directly before each code block of such a page says what the bloc
 
     % run                  a command; it has to exit 0
     % background: TEXT     a command that keeps running, such as a simulator; the next block starts once it has
-                           printed TEXT, and it has to run until the page ends
-    % output               what the reader is told to expect: every line is in the output of the last `% run`
+                           printed TEXT, and it has to run until the page ends; with "listening on PORT"
+                           in TEXT, the port has to be free before the command starts
+    % output               what the reader is told to expect, not empty: every line is in the output of the last `% run`
     % file: NAME           a file the reader saves under NAME; it is written into the page's directory
     % not-run: REASON      a block that is not run, and why
 
@@ -19,6 +20,7 @@ from pathlib import Path
 import re
 import runpy
 import signal
+import socket
 import subprocess
 import sys
 import tempfile
@@ -70,6 +72,8 @@ def blocks(text: str) -> list[tuple[str, str, str]]:
         kind = mark[1] or mark[2]
         if kind == "output" and not ran:
             errors.append(f"line {number}: `% output` without a `% run` before it")
+        if kind == "output" and not "".join(content).strip():
+            errors.append(f"line {number}: empty `% output` block")
         ran = ran or kind == "run"
         found.append((kind, mark[3] or "", "\n".join(content)))
     if ran and not any(kind == "output" for kind, _, _ in found):
@@ -111,6 +115,14 @@ def stop(process: subprocess.Popen) -> None:
     process.wait()
 
 
+def require_free(mark: str) -> None:
+    """RuntimeError if the port that the mark waits for is taken: modsim prints "listening on" before it binds."""
+    if port := re.search(r"listening on (\d+)", mark):
+        with socket.socket() as probe:
+            if probe.connect_ex(("127.0.0.1", int(port[1]))) == 0:
+                raise RuntimeError(f"port {port[1]} is already in use: stop what listens there and run again")
+
+
 def run_page(found: list[tuple[str, str, str]]) -> None:
     """Run the blocks of one page; RuntimeError says which command did not do what the page tells."""
     background: list[tuple[subprocess.Popen, str, Path]] = []
@@ -128,6 +140,8 @@ def run_page(found: list[tuple[str, str, str]]) -> None:
                 if kind == "file":
                     (Path(directory) / argument).write_text(content + "\n", encoding="utf-8")
                     continue
+                if kind == "background":
+                    require_free(argument)
                 print(f"$ {content}", flush=True)
                 path = Path(logs) / str(index)
                 with path.open("wb") as log:
@@ -158,8 +172,10 @@ def run_page(found: list[tuple[str, str, str]]) -> None:
 
 
 def main() -> int:
-    # A terminated run still stops the simulators it started.
-    signal.signal(signal.SIGTERM, lambda signum, frame: sys.exit(128 + signum))
+    # A terminated run, or one whose terminal is closed, still stops the simulators it started.
+    for name in ("SIGTERM", "SIGHUP"):
+        if hasattr(signal, name):
+            signal.signal(getattr(signal, name), lambda signum, frame: sys.exit(128 + signum))
     failed = []
     for page in pages():
         name = page.relative_to(ROOT).as_posix()

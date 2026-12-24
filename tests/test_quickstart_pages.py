@@ -6,6 +6,11 @@
 from pathlib import Path
 import re
 import runpy
+import signal
+import socket
+import subprocess
+import sys
+import time
 import tomllib
 
 import pytest
@@ -48,6 +53,7 @@ def test_the_pages_are_found():
         ("Text:\n\n    ls\n", "indented code"),
         ("% output\n```text\na\n```\n", "without a `% run`"),
         ("% run\n```bash\nls\n```\n", "no result is checked"),
+        ("% run\n```bash\nls\n```\n% output\n```\n\n```\n", "empty `% output`"),
     ],
 )
 def test_a_wrong_mark_is_refused(text, error):
@@ -80,3 +86,41 @@ def test_a_file_block_is_written_into_the_directory_of_the_page():
 def test_a_broken_command_fails_the_page(found, error):
     with pytest.raises(RuntimeError, match=error):
         script["run_page"](found)
+
+
+def test_a_port_that_is_taken_fails_the_page_before_the_command_starts(tmp_path):
+    started = tmp_path / "started"
+    with socket.socket() as taken:
+        taken.bind(("127.0.0.1", 0))
+        taken.listen()
+        mark = f"listening on {taken.getsockname()[1]}"
+        with pytest.raises(RuntimeError, match="already in use"):
+            script["run_page"]([("background", mark, f"touch {started}; echo {mark}; sleep 30")])
+    assert not started.exists()
+
+
+@pytest.mark.parametrize("name", ["SIGTERM", "SIGHUP"])
+def test_a_terminated_run_stops_the_commands_it_started(tmp_path, name):
+    if not hasattr(signal, name):
+        pytest.skip(f"no {name} on this platform")
+    started, stopped = tmp_path / "started", tmp_path / "stopped"
+    server = f"trap 'touch {stopped}; exit' TERM; echo ready; while :; do sleep 0.1; done"
+    found = [("background", "ready", server), ("run", "", f"touch {started}; sleep 30")]
+    code = f"""
+import runpy, sys
+main = runpy.run_path({str(ROOT / "scripts/quickstart_pages.py")!r})["main"]
+main.__globals__.update(source=lambda page: "", blocks=lambda text: {found!r})
+main.__globals__["pages"] = lambda: [main.__globals__["ROOT"] / "page.md"]
+sys.exit(main())
+"""
+    run = subprocess.Popen([sys.executable, "-c", code])
+    try:
+        deadline = time.monotonic() + 20
+        while not started.exists():
+            assert run.poll() is None and time.monotonic() < deadline
+            time.sleep(0.05)
+        run.send_signal(getattr(signal, name))
+        assert run.wait(timeout=20) == 128 + getattr(signal, name)
+        assert stopped.exists()
+    finally:
+        run.kill()
