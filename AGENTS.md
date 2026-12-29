@@ -11,8 +11,26 @@ These rules bind people and coding agents alike. Repo rules below take precedenc
 - Never commit to or push `main` directly. The base branch reaches `main` only through a pull request merged with "Rebase and merge". If `main` has commits the base branch lacks, rebase the base branch onto the latest `main` first. Tidy up commits locally before opening the pull request.
 - Before a change goes to `main`, review the whole diff against `main` using `CODING_STANDARDS.md` and what the originating issue or spec asked for, and resolve the findings before opening the pull request.
 - Commit each complete feature with a Conventional Commits message. Do not push unless the task authorizes it.
-- Once a change passes `mise run check`, fast-forward it into the base branch locally (when that is not possible, merge the latest base branch in and rerun the checks), then delete the feature branch or worktree, unless a review or pull request was asked for.
-- Before opening a pull request: no secrets, no unrelated dirty files, and `mise run check` passes. Opening a pull request does not require `mise run check:full`: it gates only the base branch reaching `main` (run by CI, or by the maintainer before the release where there is no such CI) and release tags.
+- Once a change passes the ordinary-work checks in “Checks”, fast-forward it into the base branch locally (when that is not possible, merge the latest base branch in and rerun them), then delete the feature branch or worktree, unless a review or pull request was asked for.
+- Before opening a pull request: no secrets, no unrelated dirty files, and the ordinary-work checks in “Checks” pass.
+
+### Checks（检查时机）
+
+This section is the only complete statement of which check runs when; `CODING_STANDARDS.md` defines what each task contains. It replaces any older wording that conflicts with it.
+
+| When | What runs |
+| --- | --- |
+| Commit | the local hook runs `check` |
+| Ordinary work: commit, pull request to the base branch, merge into the base branch | `check` and the tests related to the change (`mise run test <path>`); not the full tests and not `check:full` |
+| Push to the base branch | no CI |
+| Pull request to the base branch | CI runs `check` (guards external pull requests) |
+| Before the base branch reaches `main`, before a release tag, before a production deploy or apply | `check:full` on the commit that ships |
+
+- `check:full` is dispatched on its own, not as part of ordinary work. One passing run on a commit satisfies all three gates, so it is not run again on that commit.
+- Where CI runs it (the required status check of a pull request from the base branch to `main`, or a release workflow before it publishes), that run is the run; do not repeat it by hand. Without such CI, run it locally.
+- A repository without `main`, or one that deploys straight from the base branch, gates at the production deploy or apply. Test environments do not require `check:full`.
+- Dispatch instructions and ticket acceptance criteria must not demand stricter checks than this section.
+- A failing or timed-out `check` is never bypassed with `--no-verify`: fix the failure, or move the slow tests into `check:full`.
 
 ### Checkouts（检出）
 
@@ -43,6 +61,7 @@ These rules bind people and coding agents alike. Repo rules below take precedenc
 - CI (`.github/workflows/check.yml`) runs `check` on pull requests to `v2` and `check:full` on pull requests to `main`; pushes run no checks. A release workflow starts only from its package's release tag (`modsim-release.yml` can also be run by hand to validate an existing tag without publishing), so pushing a change to a workflow file publishes nothing. Each release workflow first runs `check:full` on the tagged commit as its release gate (it calls `check.yml`), and `.github/scripts/release.py guard` lets the publish job continue only when that gate succeeded on the commit. The installed-wheel `single-device` acceptance of modsim on Linux, macOS and Windows cannot run in a local mise task: it runs only in CI, on pull requests to `main` and in modsim's release gate (`modsim-acceptance.yml`).
 - `mise run test` runs every suite in full; `mise run test <path>... [pytest options]` runs only those tests, a path under `packages/<package>/` in that package's directory.
 - Allowlist a gitleaks false positive in `.gitleaks.toml` by its fingerprint only.
+- This repository is public: before pushing, scan the new commits with `gitleaks git --redact --no-banner --config .gitleaks.toml --log-opts=origin/v2..HEAD .`. When it or GitHub's push protection reports a finding, stop and report; never bypass it.
 - Package tasks and the documentation build are described in `README.md`.
 
 ### Dependencies and setup
