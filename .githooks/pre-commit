@@ -7,4 +7,7 @@ fi
 # git exports GIT_DIR, GIT_INDEX_FILE and the like to hooks; git commands in the check's temporary
 # repositories would otherwise act on this repository.
 unset $(git rev-parse --local-env-vars)
-exec mise run check
+start=$(date +%s)
+mise run check || exit
+# ws:status reports a run over one minute; recording never fails the commit.
+record=$(git rev-parse --git-common-dir)/ws-check-seconds && echo $(($(date +%s) - ${start:-0})) >"$record" || :
