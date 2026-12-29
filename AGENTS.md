@@ -12,7 +12,7 @@ These rules bind people and coding agents alike. Repo rules below take precedenc
 - Before a change goes to `main`, review the whole diff against `main` using `CODING_STANDARDS.md` and what the originating issue or spec asked for, and resolve the findings before opening the pull request.
 - Commit each complete feature with a Conventional Commits message. Do not push unless the task authorizes it.
 - Once a change passes `mise run check`, fast-forward it into the base branch locally (when that is not possible, merge the latest base branch in and rerun the checks), then delete the feature branch or worktree, unless a review or pull request was asked for.
-- Before opening a pull request: no secrets, no unrelated dirty files, and `mise run check:full` passes.
+- Before opening a pull request: no secrets, no unrelated dirty files, and `mise run check` passes. Opening a pull request does not require `mise run check:full`: it gates only the base branch reaching `main` (run by CI, or by the maintainer before the release where there is no such CI) and release tags.
 
 ### Checkouts（检出）
 
