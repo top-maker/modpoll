@@ -30,7 +30,15 @@ This section is the only complete statement of which check runs when; `CODING_ST
 - Where CI runs it (the required status check of a pull request from the base branch to `main`, or a release workflow before it publishes), that run is the run; do not repeat it by hand. Without such CI, run it locally.
 - A repository without `main`, or one that deploys straight from the base branch, gates at the production deploy or apply. Test environments do not require `check:full`.
 - Dispatch instructions and ticket acceptance criteria must not demand stricter checks than this section.
-- A failing or timed-out `check` is never bypassed with `--no-verify`: fix the failure, or move the slow tests into `check:full`.
+- A failing or timed-out `check` is never bypassed with `--no-verify`: fix the cause.
+- Start checks and tests through the repository's own mise tasks. After a failure, fix it and rerun only the failed test files; a `check:full` with failed tests passes its gate on the fixed commit when the rest of that run finished and passed, whatever it did not run has been run, and `check` and the failed files pass. Where CI runs `check:full`, only a passing CI run counts.
+
+### Tests（测试要求）
+
+- Test the key flows and the rules that must never be broken through their real entry points, above all the failure cases; each test can name the incident it prevents. Do not test implementation details, fixed wording or a particular user's data.
+- Use your own code and database for real and replace only external services; assert the specific error code, state or outgoing request, not merely that something fails.
+- When adding a test for a core rule, break the code it covers once, see the test turn red, and restore it.
+- Tier tests by content; `check` has no time limit: every core rule, those of security, compliance and secret handling included, has at least one test in `check`; variants, edge cases and operational features go into `check:full`. A `check` over one minute is only a prompt to see whether tests sit in the wrong tier.
 
 ### Checkouts（检出）
 
