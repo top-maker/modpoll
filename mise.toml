@@ -76,7 +76,7 @@ docker compose -f packages/modsim/examples/docker-compose.yaml down -v
 description = "Run every test suite in full (repository tests and each package's, all markers); with paths or pytest options, only those tests: mise run test packages/modsim/tests/test_codec.py -k tcp"
 run = "uv run --locked --no-sync python scripts/run_tests.py"
 
-# check is the fast core gate: offline after `mise run deps`, within a minute, run by .githooks/pre-commit and
+# check is the fast core gate: offline after `mise run deps`, run by .githooks/pre-commit and
 # before every merge into v2. check:full is the release gate: check plus everything CI runs, on pull requests to
 # main and in each release workflow before publishing (AGENTS.md).
 [tasks.check]
